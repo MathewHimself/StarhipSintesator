@@ -458,7 +458,7 @@
     groups.forEach((g) => {
       const list = g.starIds.map((id) => stars.get(id));
       const cx = list.reduce((s, x) => s + x.x, 0) / list.length;
-      const top = Math.min(...list.map((s) => s.y - s.d / 2)) - 18;
+      const top = Math.min(...list.map((s) => s.y - s.d * 0.7)) - 56;   // заметный отступ над верхней звездой
       const el = document.createElement('div');
       el.className = 'label' + (playing && !g.muted && g.walk.length >= 2 ? ' is-playing' : '');
       el.innerHTML = `<span class="label__name">Созвездие</span>` +
