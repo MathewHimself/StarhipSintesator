@@ -8,12 +8,12 @@
 .star.is-new { animation: star-in .6s cubic-bezier(.2, 1.4, .4, 1) both; }
 
 /* ---------- Спокойное состояние ---------- */
-.star--ambient .star__fx::before { animation: ambient-breathe 6s ease-in-out infinite; }
-.star--pad .star__fx::before { animation: pad-glow 5s ease-in-out infinite; }
+.star--wave .star__fx::before { animation: ambient-breathe 6s ease-in-out infinite; }
+.star--drop .star__fx::before { animation: pad-glow 5s ease-in-out infinite; }
 .star--arp .star__fx { animation: spin 5s linear infinite; }
 .star--choir .star__fx::before { animation: choir-breathe 4s ease-in-out infinite; }
 .star--choir .star__fx::after { animation: choir-breathe 4s ease-in-out -2s infinite; }
-.star--noise .star__fx { animation: spin 14s linear infinite reverse; }
+.star--shimmer .star__fx { animation: spin 14s linear infinite reverse; }
 
 /* ---------- Удар ноты (класс .is-hit ставит JS) ---------- */
 .star.is-hit .star__shape { animation: ball-pop .45s ease-out; }
@@ -22,13 +22,13 @@
 .star--bass.is-hit .star__fx::before { animation: ripple-big 1.2s ease-out; }
 .star--bass.is-hit .star__fx::after { animation: ripple-big 1.2s ease-out .22s; }
 
-.star--bell.is-hit .star__shape { animation: bell-flash .6s ease-out; }
-.star--bell.is-hit .star__fx::before { animation: ripple-thin .55s ease-out; }
-.star--bell.is-hit .star__fx::after { animation: ripple-wide 1s ease-out; }
+.star--crystal.is-hit .star__shape { animation: bell-flash .6s ease-out; }
+.star--crystal.is-hit .star__fx::before { animation: ripple-thin .55s ease-out; }
+.star--crystal.is-hit .star__fx::after { animation: ripple-wide 1s ease-out; }
 
-.star--ambient.is-hit .star__fx::before { animation: ambient-swell 2.4s ease-out; }
+.star--wave.is-hit .star__fx::before { animation: ambient-swell 2.4s ease-out; }
 
-.star--pad.is-hit .star__fx::before { animation: pad-swell 2.6s ease-in-out; }
+.star--drop.is-hit .star__fx::before { animation: pad-swell 2.6s ease-in-out; }
 
 .star--arp.is-hit .star__fx { animation: spin .5s linear 3; }
 .star--arp.is-hit .star__shape { animation: arp-blink .48s steps(1) 1; }
@@ -36,11 +36,11 @@
 .star--choir.is-hit .star__fx::before { animation: choir-sing 1.4s ease-out; }
 .star--choir.is-hit .star__fx::after { animation: choir-sing 1.4s ease-out .15s; }
 
-.star--pluck.is-hit .star__shape { animation: pluck-shake .32s linear; }
-.star--pluck.is-hit .star__fx::before { animation: ripple-thin .35s ease-out; }
+.star--spark.is-hit .star__shape { animation: pluck-shake .32s linear; }
+.star--spark.is-hit .star__fx::before { animation: ripple-thin .35s ease-out; }
 
-.star--noise.is-hit .star__fx { animation: noise-jitter .3s steps(2) 1; }
-.star--noise.is-hit .star__shape { animation: noise-flicker .3s steps(3) 1; }
+.star--shimmer.is-hit .star__fx { animation: noise-jitter .3s steps(2) 1; }
+.star--shimmer.is-hit .star__shape { animation: noise-flicker .3s steps(3) 1; }
 
 
 .edge.is-lit { animation: edge-flash .5s ease-out; }

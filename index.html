@@ -6,19 +6,19 @@
   <title>Созвездия — звёздный синтезатор</title>
   <meta name="description" content="Соединяй звёзды в созвездия и слушай, как звучит небо. Веб-синтезатор на Tone.js.">
   <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="Stylesheets/style.css?v=202612040334">
+  <link rel="stylesheet" href="Stylesheets/style.css?v=202612040342">
 </head>
 <body>
 
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="shape-bass" viewBox="-70 -70 140 140"><rect x="-55" y="-55" width="110" height="110" rx="18"/></symbol>
-    <symbol id="shape-bell" viewBox="-70 -70 140 140"><polygon points="0,-55 60,55 -60,55" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></symbol>
-    <symbol id="shape-ambient" viewBox="-70 -70 140 140"><ellipse cx="0" cy="0" rx="70" ry="50"/></symbol>
-    <symbol id="shape-pad" viewBox="-70 -70 140 140"><rect x="-70" y="-40" width="140" height="80" rx="40"/></symbol>
+    <symbol id="shape-crystal" viewBox="-70 -70 140 140"><polygon points="0,-55 60,55 -60,55" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></symbol>
+    <symbol id="shape-wave" viewBox="-70 -70 140 140"><ellipse cx="0" cy="0" rx="70" ry="50"/></symbol>
+    <symbol id="shape-drop" viewBox="-70 -70 140 140"><rect x="-70" y="-40" width="140" height="80" rx="40"/></symbol>
     <symbol id="shape-arp" viewBox="-70 -70 140 140"><rect x="-42.5" y="-42.5" width="85" height="85" rx="5" transform="rotate(45)"/></symbol>
     <symbol id="shape-choir" viewBox="-70 -70 140 140"><g opacity=".85"><circle cx="0.0" cy="-32.0" r="31"/><circle cx="27.7" cy="16.0" r="31"/><circle cx="-27.7" cy="16.0" r="31"/></g></symbol>
-    <symbol id="shape-pluck" viewBox="-70 -70 140 140"><polygon points="0.0,-64.0 16.9,-23.3 60.9,-19.8 27.4,8.9 37.6,51.8 0.0,28.8 -37.6,51.8 -27.4,8.9 -60.9,-19.8 -16.9,-23.3" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
-    <symbol id="shape-noise" viewBox="-70 -70 140 140"><polygon points="0.0,-56.0 48.5,-28.0 48.5,28.0 0.0,56.0 -48.5,28.0 -48.5,-28.0" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
+    <symbol id="shape-spark" viewBox="-70 -70 140 140"><polygon points="0.0,-64.0 16.9,-23.3 60.9,-19.8 27.4,8.9 37.6,51.8 0.0,28.8 -37.6,51.8 -27.4,8.9 -60.9,-19.8 -16.9,-23.3" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
+    <symbol id="shape-shimmer" viewBox="-70 -70 140 140"><polygon points="0.0,-56.0 48.5,-28.0 48.5,28.0 0.0,56.0 -48.5,28.0 -48.5,-28.0" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
   </svg>
 
   <main class="sky" id="sky" aria-label="Звёздное небо">
@@ -50,13 +50,13 @@
 
   <ul class="legend" aria-label="Звуки звёзд">
     <li class="legend__item"><svg class="glyph glyph--bass" aria-hidden="true"><use href="#shape-bass"/></svg>Бас</li>
-    <li class="legend__item"><svg class="glyph glyph--bell" aria-hidden="true"><use href="#shape-bell"/></svg>Колокол</li>
-    <li class="legend__item"><svg class="glyph glyph--ambient" aria-hidden="true"><use href="#shape-ambient"/></svg>Эмбиент</li>
-    <li class="legend__item"><svg class="glyph glyph--pad" aria-hidden="true"><use href="#shape-pad"/></svg>Пэд</li>
+    <li class="legend__item"><svg class="glyph glyph--crystal" aria-hidden="true"><use href="#shape-crystal"/></svg>Кристалл</li>
+    <li class="legend__item"><svg class="glyph glyph--wave" aria-hidden="true"><use href="#shape-wave"/></svg>Волна</li>
+    <li class="legend__item"><svg class="glyph glyph--drop" aria-hidden="true"><use href="#shape-drop"/></svg>Капля</li>
     <li class="legend__item"><svg class="glyph glyph--arp" aria-hidden="true"><use href="#shape-arp"/></svg>Арп</li>
     <li class="legend__item"><svg class="glyph glyph--choir" aria-hidden="true"><use href="#shape-choir"/></svg>Хор</li>
-    <li class="legend__item"><svg class="glyph glyph--pluck" aria-hidden="true"><use href="#shape-pluck"/></svg>Щипок</li>
-    <li class="legend__item"><svg class="glyph glyph--noise" aria-hidden="true"><use href="#shape-noise"/></svg>Шум</li>
+    <li class="legend__item"><svg class="glyph glyph--spark" aria-hidden="true"><use href="#shape-spark"/></svg>Искра</li>
+    <li class="legend__item"><svg class="glyph glyph--shimmer" aria-hidden="true"><use href="#shape-shimmer"/></svg>Мерцание</li>
   </ul>
 
   <aside class="side" aria-label="Звёзды">
@@ -101,6 +101,6 @@
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-  <script src="Javascripts/scripts.js?v=202612040334"></script>
+  <script src="Javascripts/scripts.js?v=202612040342"></script>
 </body>
 </html>

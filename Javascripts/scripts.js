@@ -6,16 +6,29 @@
   'use strict';
 
   /* ---------- Данные ---------- */
+  // Бас и хор держат гармонию, остальные звёзды — арпеджио с разными узорами и тембрами
   const VOICES = {
-    bass:    { name: 'Бас',     k: 1.2,  fx: 1500 },
-    bell:    { name: 'Колокол', k: 0.9,  fx: 1000 },
-    ambient: { name: 'Эмбиент', k: 1.0,  fx: 2400 },
-    pad:     { name: 'Пэд',     k: 1.1,  fx: 2600 },
-    arp:     { name: 'Арпеджио', k: 0.82, fx: 1500 },
-    choir:   { name: 'Хор',     k: 1.05, fx: 1600 },
-    pluck:   { name: 'Щипок',   k: 0.9,  fx: 400 },
-    noise:   { name: 'Шум',     k: 0.92, fx: 350 }
+    bass:    { name: 'Бас',      k: 1.2,  fx: 1500 },
+    choir:   { name: 'Хор',      k: 1.05, fx: 1600 },
+    arp:     { name: 'Арпеджио', k: 0.9,  fx: 1500 },
+    crystal: { name: 'Кристалл', k: 0.9,  fx: 1000 },
+    wave:    { name: 'Волна',    k: 1.0,  fx: 2400 },
+    drop:    { name: 'Капля',    k: 0.95, fx: 2600 },
+    spark:   { name: 'Искра',    k: 0.9,  fx: 400 },
+    shimmer: { name: 'Мерцание', k: 0.92, fx: 350 }
   };
+  /* Узор арпеджио: ступени по звукам текущего аккорда (0 — основной тон, 3 — октава выше),
+     oct — сдвиг в октавах, step — длительность шага */
+  const ARPS = {
+    arp:     { pat: [0, 1, 2, 3], oct: 1, step: '16n' },   // вверх
+    crystal: { pat: [3, 2, 1, 0], oct: 1, step: '16n' },   // вниз
+    wave:    { pat: [0, 2, 3, 2], oct: 0, step: '16n' },   // волна
+    drop:    { pat: [0, 3, 1, 3], oct: 1, step: '16n' },   // прыжки, как маримба
+    spark:   { pat: [2, 1, 0, 1], oct: 0, step: '16n' },   // струнный щипок
+    shimmer: { pat: [3, 2],       oct: 1, step: '8n' }     // редкие ноты с эхом
+  };
+  // Последовательность аккордов ля минор — фа — до — соль, по такту на аккорд (MIDI-ноты)
+  const PROGRESSION = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
   const VOICE_KEYS = Object.keys(VOICES);
   const SIZES = {
     small:  { n: 3, name: 'малое',   spread: 2.1 },
@@ -24,7 +37,6 @@
   };
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const MAX_STARS = 12;
-  const SCALE = ['C', 'D', 'E', 'G', 'A'];       // мажорная пентатоника: любые сочетания звучат мягко
   const TEMPO_MIN = 56, TEMPO_MAX = 168, TEMPO_STEP = 4;
 
   /* ---------- Элементы ---------- */
@@ -119,70 +131,69 @@
   }
 
   /* ---------- Звук ---------- */
+  let beat = 0;   // счётчик долей: по нему меняется аккорд
+
   function buildAudio() {
     const limiter = new Tone.Limiter(-1).toDestination();
-    const master = new Tone.Gain(0.85).connect(limiter);
-    const reverb = new Tone.Reverb({ decay: 5.5, wet: 0.38 }).connect(master);
-    const delay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.3, wet: 0.22 }).connect(reverb);
+    const comp = new Tone.Compressor({ threshold: -20, ratio: 3, attack: 0.02, release: 0.25 }).connect(limiter);
+    const master = new Tone.Gain(1.4).connect(comp);
+    const reverb = new Tone.Reverb({ decay: 4, wet: 0.3 }).connect(master);
+    const echo = new Tone.PingPongDelay({ delayTime: '8n', feedback: 0.3, wet: 0.35 }).connect(reverb);
+    const soft = new Tone.Filter(3200, 'lowpass').connect(reverb);   // общий мягкий фильтр для арпеджио
 
     const bass = new Tone.MonoSynth({
-      oscillator: { type: 'fatsawtooth', count: 2, spread: 14 },
-      filter: { type: 'lowpass', Q: 2 },
-      filterEnvelope: { attack: 0.005, decay: 0.25, sustain: 0.25, release: 0.5, baseFrequency: 80, octaves: 2.8 },
-      envelope: { attack: 0.005, decay: 0.3, sustain: 0.55, release: 0.6 },
-      volume: -11
+      oscillator: { type: 'fatsawtooth', count: 2, spread: 10 },
+      filter: { type: 'lowpass', Q: 1.5 },
+      filterEnvelope: { attack: 0.01, decay: 0.3, sustain: 0.3, release: 0.6, baseFrequency: 70, octaves: 2.4 },
+      envelope: { attack: 0.01, decay: 0.3, sustain: 0.6, release: 0.8 },
+      volume: -10
     }).connect(master);
-
-    const bell = new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 3.01, modulationIndex: 11,
-      envelope: { attack: 0.001, decay: 1.6, sustain: 0, release: 1.6 },
-      modulation: { type: 'square' },
-      modulationEnvelope: { attack: 0.002, decay: 0.35, sustain: 0, release: 0.4 },
-      volume: -17
-    }).connect(delay);
-
-    const ambient = new Tone.PolySynth(Tone.AMSynth, {
-      harmonicity: 1.5,
-      envelope: { attack: 1.1, decay: 0.6, sustain: 0.8, release: 3.5 },
-      modulationEnvelope: { attack: 1.5, decay: 0.5, sustain: 1, release: 3 },
-      volume: -17
-    }).connect(reverb);
-
-    const padFilter = new Tone.Filter(1300, 'lowpass').connect(reverb);
-    const pad = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'fatsawtooth', count: 3, spread: 28 },
-      envelope: { attack: 0.7, decay: 0.4, sustain: 0.7, release: 2.6 },
-      volume: -25
-    }).connect(padFilter);
-
-    const arpFilter = new Tone.Filter(2800, 'lowpass').connect(delay);
-    const arp = new Tone.Synth({
-      oscillator: { type: 'square' },
-      envelope: { attack: 0.002, decay: 0.12, sustain: 0, release: 0.12 },
-      volume: -21
-    }).connect(arpFilter);
 
     // Хор — живые голоса (сэмплы «Choir Aahs» из FluidR3 GM, CC BY 3.0)
     const choir = new Tone.Sampler({
       urls: { C3: 'C3.mp3', 'F#3': 'Gb3.mp3', C4: 'C4.mp3', 'F#4': 'Gb4.mp3', C5: 'C5.mp3' },
       baseUrl: 'audio/choir/',
-      attack: 0.08,
-      release: 1.4,
-      volume: -6
+      attack: 0.12,
+      release: 1.6,
+      volume: 0
     }).connect(reverb);
 
-    const pluck = new Tone.PluckSynth({ attackNoise: 1.2, dampening: 3600, resonance: 0.93, volume: -3 }).connect(delay);
-
-    const noiseFilter = new Tone.Filter(5200, 'highpass').connect(master);
-    const noise = new Tone.NoiseSynth({
-      noise: { type: 'white' },
-      envelope: { attack: 0.002, decay: 0.08, sustain: 0, release: 0.04 },
+    const arp = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'square' },
+      envelope: { attack: 0.003, decay: 0.14, sustain: 0, release: 0.15 },
       volume: -20
-    }).connect(noiseFilter);
+    }).connect(soft);
+
+    const crystal = new Tone.PolySynth(Tone.FMSynth, {
+      harmonicity: 2, modulationIndex: 3,
+      envelope: { attack: 0.002, decay: 0.7, sustain: 0, release: 0.8 },
+      modulationEnvelope: { attack: 0.002, decay: 0.3, sustain: 0, release: 0.3 },
+      volume: -11
+    }).connect(reverb);
+
+    const wave = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.02, decay: 0.4, sustain: 0.15, release: 0.9 },
+      volume: -18
+    }).connect(soft);
+
+    const drop = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.2 },
+      volume: -17
+    }).connect(reverb);
+
+    const spark = new Tone.PluckSynth({ attackNoise: 0.8, dampening: 4200, resonance: 0.9, volume: -8 }).connect(soft);
+
+    const shimmer = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.005, decay: 0.35, sustain: 0, release: 0.4 },
+      volume: -17
+    }).connect(echo);
 
     Tone.Transport.bpm.value = tempo;
     Tone.Transport.scheduleRepeat(onBeat, '4n');
-    return { bass, bell, ambient, pad, arp, choir, pluck, noise };
+    return { bass, choir, arp, crystal, wave, drop, spark, shimmer };
   }
 
   async function unlockAudio() {
@@ -190,40 +201,48 @@
     if (!audio) audio = buildAudio();
   }
 
-  /* Высота ноты = высота звезды на небе (0 — низ, 6 — верх) */
+  /* Высота звезды на небе (0 — низ, 6 — верх) поднимает её партию по звукам аккорда */
   function degreeOf(star) {
     const a = safeArea();
     const t = 1 - (star.y - a.top) / Math.max(1, a.bottom - a.top);
     return clamp(Math.round(t * 6), 0, 6);
   }
-  const note = (deg, oct) => SCALE[((deg % 5) + 5) % 5] + (oct + Math.floor(deg / 5));
+  const chordNow = () => PROGRESSION[Math.floor(beat / 4) % PROGRESSION.length];
+  // i-я ступень аккорда: 0,1,2 — звуки аккорда, 3 — основной тон октавой выше и т. д.
+  const chordTone = (chord, i, oct) =>
+    Tone.Frequency(chord[((i % 3) + 3) % 3] + 12 * (Math.floor(i / 3) + oct), 'midi').toNote();
 
-  function playStar(star, time) {
+  function playStar(star, time, chord = chordNow()) {
     if (!audio) return;
     const d = degreeOf(star);
-    const s16 = Tone.Time('16n').toSeconds();
     const v = audio;
-    switch (star.voice) {
-      case 'bass':    v.bass.triggerAttackRelease(note(d, 1), '8n', time, 0.9); break;
-      case 'bell':    v.bell.triggerAttackRelease(note(d + 2, 4), '8n', time, 0.8); break;
-      case 'ambient': v.ambient.triggerAttackRelease(note(d, 3), '2n', time, 0.7); break;
-      case 'pad':     v.pad.triggerAttackRelease([note(d, 3), note(d + 2, 3), note(d + 4, 3)], '2n', time, 0.6); break;
-      case 'arp':
-        [0, 2, 4].forEach((o, i) => v.arp.triggerAttackRelease(note(d + o, 4), '32n', time + i * s16, 0.8));
-        break;
-      case 'choir':
-        if (v.choir.loaded) v.choir.triggerAttackRelease([note(d, 3), note(d + 2, 3)], '2n', time, 0.75);
-        break;
-      case 'pluck':   v.pluck.triggerAttackRelease(note(d, 3), '8n', time); break;
-      case 'noise':
-        v.noise.triggerAttackRelease('32n', time, 0.9);
-        v.noise.triggerAttackRelease('32n', time + 2 * s16, 0.5);
-        break;
+    const lift = Math.floor(d / 3);   // выше на небе — выше партия
+    if (star.voice === 'bass') {
+      let root = chord[0];
+      while (root >= 52) root -= 12;
+      while (root < 40) root += 12;
+      v.bass.triggerAttackRelease(Tone.Frequency(root, 'midi').toNote(), '4n', time, 0.85);
+      return;
     }
+    if (star.voice === 'choir') {
+      if (!v.choir.loaded) return;
+      const up = d >= 4 ? 12 : 0;
+      v.choir.triggerAttackRelease(chord.map((n) => Tone.Frequency(n + up, 'midi').toNote()), '2n', time, 0.6);
+      return;
+    }
+    const arp = ARPS[star.voice];
+    const len = Tone.Time(arp.step).toSeconds();
+    arp.pat.forEach((step, i) => {
+      const n = chordTone(chord, step + lift, arp.oct);
+      const vel = i === 0 ? 0.85 : 0.6;
+      v[star.voice].triggerAttackRelease(n, star.voice === 'shimmer' ? '16n' : '32n', time + i * len, vel);
+    });
   }
 
-  /* Каждая доля: каждое созвездие делает шаг по своим звёздам */
+  /* Каждая доля: созвездие делает шаг по своим звёздам */
   function onBeat(time) {
+    const chord = chordNow();
+    beat++;
     groups.forEach((g) => {
       if (g.muted || g.walk.length < 2) return;
       const id = g.walk[g.step % g.walk.length];
@@ -232,7 +251,7 @@
       g.step++;
       const star = stars.get(id);
       if (!star) return;
-      playStar(star, time);
+      playStar(star, time, chord);
       Tone.Draw.schedule(() => flash(star, prev), time);
     });
   }
