@@ -6,7 +6,7 @@
   <title>Созвездия — звёздный синтезатор</title>
   <meta name="description" content="Соединяй звёзды в созвездия и слушай, как звучит небо. Веб-синтезатор на Tone.js.">
   <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="Stylesheets/style.css?v=202612040353">
+  <link rel="stylesheet" href="Stylesheets/style.css?v=202612040355">
 </head>
 <body>
 
@@ -45,7 +45,6 @@
 
     <p class="hint" id="hint">Тяни от звезды к звезде, чтобы собрать созвездие. Небо можно двигать, колёсико или щипок меняют масштаб</p>
     <p class="toast" id="toast" role="status" aria-live="polite"></p>
-    <p class="credit">Хор: сэмплы FluidR3 GM, CC BY 3.0</p>
   </main>
 
   <ul class="legend" aria-label="Звуки звёзд">
@@ -54,13 +53,12 @@
     <li class="legend__item"><svg class="glyph glyph--wave" aria-hidden="true"><use href="#shape-wave"/></svg>Волна</li>
     <li class="legend__item"><svg class="glyph glyph--drop" aria-hidden="true"><use href="#shape-drop"/></svg>Капля</li>
     <li class="legend__item"><svg class="glyph glyph--arp" aria-hidden="true"><use href="#shape-arp"/></svg>Арп</li>
-    <li class="legend__item"><svg class="glyph glyph--choir" aria-hidden="true"><use href="#shape-choir"/></svg>Хор</li>
+    <li class="legend__item" title="Хор: сэмплы «Choir Aahs» из FluidR3 GM (Frank Wen), лицензия CC BY 3.0"><svg class="glyph glyph--choir" aria-hidden="true"><use href="#shape-choir"/></svg>Хор</li>
     <li class="legend__item"><svg class="glyph glyph--spark" aria-hidden="true"><use href="#shape-spark"/></svg>Искра</li>
     <li class="legend__item"><svg class="glyph glyph--shimmer" aria-hidden="true"><use href="#shape-shimmer"/></svg>Мерцание</li>
   </ul>
 
   <aside class="side" aria-label="Звёзды">
-    <p class="side__title">Звёзды</p>
     <button class="add" id="add-star" type="button">
       <svg class="add__icon" viewBox="0 0 32 32" aria-hidden="true">
         <circle cx="14" cy="18" r="7"/>
@@ -103,6 +101,6 @@
   <div class="cursor" id="cursor" aria-hidden="true"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-  <script src="Javascripts/scripts.js?v=202612040353"></script>
+  <script src="Javascripts/scripts.js?v=202612040355"></script>
 </body>
 </html>

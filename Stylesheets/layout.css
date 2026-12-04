@@ -199,7 +199,6 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
   position: fixed; left: 44px; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
-.side__title { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .add {
   width: 76px; height: 108px; border-radius: 30px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
@@ -212,8 +211,6 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 .add__plus { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .add__name { font-size: 12px; font-weight: 600; }
 .add__count { font-size: 10px; opacity: .85; }
-
-.credit { position: absolute; right: 20px; bottom: 14px; font-size: 10px; color: #B5BCBE; pointer-events: none; }
 
 /* ---------- Нижняя панель ---------- */
 .bar {
