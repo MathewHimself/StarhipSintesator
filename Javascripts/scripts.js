@@ -612,6 +612,56 @@
   $('zoom-out').addEventListener('click', () => zoomCenter(0.8));
   zoomEl.addEventListener('click', resetView);
 
+  /* Курсор-точка (только мышь): сама плавно догоняет указатель,
+     а над звездой перетекает в её центр, вырастает и окрашивается в её цвет — сливается с ней */
+  const cursorEl = $('cursor');
+  const cur = { x: -100, y: -100, s: 1, px: -100, py: -100, over: null, merged: null };
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') { document.body.classList.remove('has-cursor'); return; }
+    cur.px = e.clientX; cur.py = e.clientY;
+    cur.over = document.elementFromPoint(e.clientX, e.clientY);
+    if (!document.body.classList.contains('has-cursor')) {
+      cur.x = cur.px; cur.y = cur.py;
+      document.body.classList.add('has-cursor');
+    }
+  }, true);
+  document.documentElement.addEventListener('mouseleave', () => document.body.classList.remove('has-cursor'));
+
+  function cursorLoop() {
+    let tx = cur.px, ty = cur.py, ts = 1, color = '', op = 1;
+    const over = cur.over && cur.over.closest ? cur.over : null;
+    let starEl = null;
+    if (drag && drag.moved) starEl = drag.target && stars.get(drag.target) ? stars.get(drag.target).el : null;
+    else if (over) starEl = over.closest('.star');
+    if (starEl) {
+      const r = starEl.getBoundingClientRect();
+      tx = r.left + r.width / 2; ty = r.top + r.height / 2;
+      // точка втягивается в центр звезды, окрашивается в её цвет и растворяется в ней
+      const dist = Math.hypot(cur.x - tx, cur.y - ty);
+      ts = 0.6;
+      op = clamp(dist / 40, 0, 1);
+      color = getComputedStyle(starEl).getPropertyValue('--c').trim();
+    } else if (over && over.closest('button, .edge-hit')) {
+      ts = 2.6; op = 0.3;
+    } else if (pans.size) {
+      ts = 1.5;
+    }
+    const k = starEl ? 0.22 : 0.45;
+    cur.x += (tx - cur.x) * k;
+    cur.y += (ty - cur.y) * k;
+    cur.s += (ts - cur.s) * 0.2;
+    if (starEl !== cur.merged) {
+      if (cur.merged) cur.merged.classList.remove('is-merged');
+      if (starEl) starEl.classList.add('is-merged');
+      cur.merged = starEl;
+    }
+    cursorEl.style.transform = `translate(${cur.x}px, ${cur.y}px) scale(${cur.s})`;
+    cursorEl.style.backgroundColor = color;
+    cursorEl.style.opacity = document.body.classList.contains('has-cursor') ? op : 0;
+    requestAnimationFrame(cursorLoop);
+  }
+  requestAnimationFrame(cursorLoop);
+
   let resizeRaf = 0;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(resizeRaf);

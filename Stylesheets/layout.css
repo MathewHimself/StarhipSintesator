@@ -111,6 +111,7 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
   pointer-events: none;
 }
 .star:not(.is-linked) .star__shape { opacity: .8; }
+.star.is-merged .star__shape { opacity: 1; scale: 1.08; }
 
 /* Слой эффекта роли — поверх формы, как в прошлой версии */
 .star__fx { position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none; }
@@ -245,3 +246,14 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 .pill { padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; }
 .pill--clear { background: var(--grey-soft); color: #5E6669; }
 .pill--clear:hover { background: #E8ECEC; }
+
+/* ---------- Курсор-точка: на звезде перетекает в её центр и принимает её цвет ---------- */
+.cursor {
+  position: fixed; left: 0; top: 0; z-index: 100;
+  width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: var(--tiffany); pointer-events: none; opacity: 0;
+}
+.has-cursor .cursor { opacity: 1; }
+@media (pointer: fine) {
+  .has-cursor, .has-cursor * { cursor: none !important; }
+}

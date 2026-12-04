@@ -2,8 +2,9 @@
 
 .add, .play, .round, .pill, .edge, .hint, .label { transition: background .2s ease, color .2s ease, opacity .3s ease, stroke-width .15s ease; }
 .play__icon { transition: opacity .15s ease; }
+.cursor { transition: background-color .25s ease, opacity .2s ease; }
 .toast { transition: opacity .25s ease, transform .25s ease; }
-.star__shape { transition: opacity .3s ease; }
+.star__shape { transition: opacity .3s ease, scale .25s ease; }
 .star__name { transition: color .3s ease; }
 .star.is-new { animation: star-in .6s cubic-bezier(.2, 1.4, .4, 1) both; }
 
