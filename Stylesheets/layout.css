@@ -156,8 +156,12 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
   background: #fff;
   font-size: 12px; white-space: nowrap;
 }
-.label__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tiffany); }
-.label__name { font-weight: 600; }
+.label__name {
+  font-weight: 700; font-size: 13px;
+  background-image: linear-gradient(90deg, var(--tiffany), var(--tiffany));
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+}
 .label__meta { color: var(--muted); }
 .label__eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .label__eq i { width: 2.5px; height: 100%; border-radius: 2px; background: var(--tiffany); transform-origin: bottom; transform: scaleY(.35); }
