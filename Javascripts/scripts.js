@@ -307,7 +307,7 @@
     el.className = `star star--${voice} is-new`;
     el.dataset.id = id;
     el.setAttribute('aria-label', `${VOICES[voice].name}, ${g.name}`);
-    el.innerHTML = `<svg class="star__shape" aria-hidden="true"><use href="#shape-${voice}"/></svg>` +
+    el.innerHTML = `<span class="star__fx"></span><svg class="star__shape" aria-hidden="true"><use href="#shape-${voice}"/></svg>` +
       `<span class="star__name">${VOICES[voice].name}</span>`;
     el.addEventListener('animationend', (e) => { if (e.animationName === 'star-in') el.classList.remove('is-new'); });
     starsEl.appendChild(el);

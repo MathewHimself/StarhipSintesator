@@ -102,15 +102,41 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 .star--pluck   { --c: var(--pluck); }
 .star--noise   { --c: var(--noise); }
 
-/* Форма = роль: сплошная фигура цвета роли и мягкое свечение, без других эффектов.
+/* Форма = роль: сплошная фигура цвета роли и мягкое свечение.
    Фигура рисуется в поле 1.4d, чтобы вместить широкие формы (эмбиент, пэд). */
 .star__shape {
   position: absolute; left: -20%; top: -20%; width: 140%; height: 140%;
-  fill: var(--c); color: var(--c); overflow: visible;
+  fill: var(--c); color: var(--c); overflow: visible; z-index: 2;
   filter: drop-shadow(0 0 calc(var(--d) * .25) color-mix(in srgb, var(--c) 45%, transparent));
   pointer-events: none;
 }
 .star:not(.is-linked) .star__shape { opacity: .8; }
+
+/* Слой эффекта роли — поверх формы, как в прошлой версии */
+.star__fx { position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none; }
+.star__fx::before, .star__fx::after { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: 0; }
+
+/* Бас: толстые медленные волны */
+.star--bass .star__fx::before, .star--bass .star__fx::after { border: 3px solid var(--c); }
+/* Колокол: тонкое быстрое кольцо */
+.star--bell .star__fx::before { border: 1.5px solid var(--c); }
+.star--bell .star__fx::after { border: 1px solid var(--c); }
+/* Эмбиент: дышащее размытое облако */
+.star--ambient .star__fx::before { inset: -30%; background: var(--c); filter: blur(18px); }
+/* Пэд: широкое ровное свечение */
+.star--pad .star__fx::before { inset: -55%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent) 0%, transparent 68%); }
+/* Арпеджио: орбита с точкой */
+.star--arp .star__fx { inset: -22%; border: 1px dashed color-mix(in srgb, var(--c) 60%, transparent); }
+.star--arp .star__fx::before { inset: auto; width: 8px; height: 8px; left: calc(50% - 4px); top: -4px; background: var(--c); opacity: 1; }
+/* Хор: несколько гармоник-колец */
+.star--choir .star__fx::before { inset: -14%; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.star--choir .star__fx::after { inset: -30%; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+/* Щипок: короткое кольцо, звезда дрожит */
+.star--pluck .star__fx::before { border: 2px solid var(--c); }
+/* Шум: зернистое пунктирное кольцо */
+.star--noise .star__fx { inset: -16%; border: 2px dotted color-mix(in srgb, var(--c) 70%, transparent); }
+.star--noise .star__fx::before { inset: -10%; border: 1px dotted color-mix(in srgb, var(--c) 45%, transparent); }
+
 
 .star__name {
   position: absolute; left: 50%; top: calc(100% + var(--d) * .22); transform: translateX(-50%);
