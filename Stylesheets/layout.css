@@ -16,13 +16,13 @@
 
   /* Цвет каждого звука */
   --bass: #7B5CFF;
-  --bell: #17CFC3;
+  --bell: #16D9CC;
   --ambient: #FF3D9A;
   --pad: #FF9A3D;
-  --arp: #FFC21A;
-  --choir: #2FCF77;
-  --pluck: #FF4F5E;
-  --noise: #3D7BFF;
+  --arp: #FFC928;
+  --choir: #2FD67B;
+  --pluck: #FF5C6E;
+  --noise: #3D8BFF;
 
   --font-display: "Unbounded", system-ui, sans-serif;
   --font-text: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -102,54 +102,25 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 .star--pluck   { --c: var(--pluck); }
 .star--noise   { --c: var(--noise); }
 
-/* Ядро: плоский цвет, лёгкий блик */
-.star__ball {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 62%);
-  z-index: 2;
+/* Форма = роль: сплошная фигура цвета роли и мягкое свечение, без других эффектов.
+   Фигура рисуется в поле 1.4d, чтобы вместить широкие формы (эмбиент, пэд). */
+.star__shape {
+  position: absolute; left: -20%; top: -20%; width: 140%; height: 140%;
+  fill: var(--c); color: var(--c); overflow: visible;
+  filter: drop-shadow(0 0 calc(var(--d) * .25) color-mix(in srgb, var(--c) 45%, transparent));
+  pointer-events: none;
 }
-/* Мягкое свечение — сильнее, когда звезда в созвездии */
-.star::before {
-  content: ""; position: absolute; inset: -45%; border-radius: 50%; z-index: 0; pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--c) 22%, transparent) 0%, transparent 62%);
-  opacity: .35;
-}
-.star.is-linked::before { opacity: 1; }
-
-/* Слой эффекта роли */
-.star__fx { position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none; }
-.star__fx::before, .star__fx::after { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: 0; }
-
-/* Бас: толстые медленные волны */
-.star--bass .star__fx::before, .star--bass .star__fx::after { border: 3px solid var(--c); }
-/* Колокол: тонкое быстрое кольцо */
-.star--bell .star__fx::before { border: 1.5px solid var(--c); }
-.star--bell .star__fx::after { border: 1px solid var(--c); }
-/* Эмбиент: дышащее размытое облако */
-.star--ambient .star__fx::before { inset: -30%; background: var(--c); filter: blur(18px); }
-/* Пэд: широкое ровное свечение */
-.star--pad .star__fx::before { inset: -55%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent) 0%, transparent 68%); }
-/* Арпеджио: орбита с точкой */
-.star--arp .star__fx { inset: -22%; border: 1px dashed color-mix(in srgb, var(--c) 60%, transparent); }
-.star--arp .star__fx::before { inset: auto; width: 8px; height: 8px; left: calc(50% - 4px); top: -4px; background: var(--c); opacity: 1; }
-/* Хор: несколько гармоник-колец */
-.star--choir .star__fx::before { inset: -14%; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); }
-.star--choir .star__fx::after { inset: -30%; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-/* Щипок: короткое кольцо, звезда дрожит */
-.star--pluck .star__fx::before { border: 2px solid var(--c); }
-/* Шум: зернистое пунктирное кольцо */
-.star--noise .star__fx { inset: -16%; border: 2px dotted color-mix(in srgb, var(--c) 70%, transparent); }
-.star--noise .star__fx::before { inset: -10%; border: 1px dotted color-mix(in srgb, var(--c) 45%, transparent); }
+.star:not(.is-linked) .star__shape { opacity: .8; }
 
 .star__name {
-  position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(100% + var(--d) * .22); transform: translateX(-50%);
   padding: 2px 9px; border-radius: 99px; background: rgba(255,255,255,.92);
   font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text); z-index: 3;
 }
 .star:not(.is-linked) .star__name { color: var(--muted); }
 
 .star.is-source { cursor: grabbing; }
-.star.is-source .star__ball, .star.is-target .star__ball { box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--tiffany); }
+.star.is-source, .star.is-target { outline: 2px solid var(--tiffany); outline-offset: calc(var(--d) * .3); }
 
 /* ---------- Подпись созвездия ---------- */
 .label {
@@ -185,15 +156,16 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
   font-size: 12px; font-weight: 500;
 }
 .legend__item { display: inline-flex; align-items: center; gap: 6px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; }
-.dot--bass { background: var(--bass); }
-.dot--bell { background: var(--bell); }
-.dot--ambient { background: var(--ambient); }
-.dot--pad { background: var(--pad); }
-.dot--arp { background: var(--arp); }
-.dot--choir { background: var(--choir); }
-.dot--pluck { background: var(--pluck); }
-.dot--noise { background: var(--noise); }
+.glyph { width: 12px; height: 12px; flex: none; overflow: visible; }
+.glyph--bass { fill: var(--bass); color: var(--bass); }
+.glyph--bell { fill: var(--bell); color: var(--bell); }
+.glyph--ambient { fill: var(--ambient); color: var(--ambient); }
+.glyph--pad { fill: var(--pad); color: var(--pad); }
+.glyph--arp { fill: var(--arp); color: var(--arp); }
+.glyph--choir { fill: var(--choir); color: var(--choir); }
+.glyph--pluck { fill: var(--pluck); color: var(--pluck); }
+.glyph--noise { fill: var(--noise); color: var(--noise); }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 /* ---------- Добавить звезду (слева) ---------- */
 .side {

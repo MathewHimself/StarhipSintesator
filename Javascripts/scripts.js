@@ -1,5 +1,5 @@
 /* Созвездия — звёздный синтезатор на Tone.js.
-   Каждая звезда — слой мелодии со своим звуком. Соедини звёзды линиями —
+   Каждая звезда — слой мелодии со своим звуком, роль видна по форме (стиль E «Форма = роль»). Соедини звёзды линиями —
    созвездие начнёт играть, обходя звёзды по линиям. Высота звезды на небе = высота ноты.
    На небе одно созвездие; кнопка слева добавляет в него случайную звезду. */
 (() => {
@@ -307,7 +307,7 @@
     el.className = `star star--${voice} is-new`;
     el.dataset.id = id;
     el.setAttribute('aria-label', `${VOICES[voice].name}, ${g.name}`);
-    el.innerHTML = '<span class="star__fx"></span><span class="star__ball"></span>' +
+    el.innerHTML = `<svg class="star__shape" aria-hidden="true"><use href="#shape-${voice}"/></svg>` +
       `<span class="star__name">${VOICES[voice].name}</span>`;
     el.addEventListener('animationend', (e) => { if (e.animationName === 'star-in') el.classList.remove('is-new'); });
     starsEl.appendChild(el);
