@@ -442,15 +442,10 @@
       const top = Math.min(...list.map((s) => s.y - s.d / 2)) - 18;
       const el = document.createElement('div');
       el.className = 'label' + (playing && !g.muted && g.walk.length >= 2 ? ' is-playing' : '');
-      // Слово «Созвездие» окрашено градиентом из цветов его звёзд
-      const ids = g.walk.length >= 2 ? g.walk : g.starIds;
-      const cols = [...new Set(ids.map((id) => stars.get(id).voice))].slice(0, 4).map((v) => `var(--${v})`);
-      const paint = cols.length > 1 ? `linear-gradient(90deg, ${cols.join(', ')})` : cols[0];
       el.innerHTML = `<span class="label__name">Созвездие</span>` +
         '<span class="label__eq" aria-hidden="true"><i></i><i></i><i></i></span>';
       el.style.left = `${clamp(cx, 130, W - 130)}px`;
       el.style.top = `${Math.max(top, 40)}px`;
-      el.querySelector('.label__name').style.backgroundImage = paint.startsWith('var') ? `linear-gradient(${paint}, ${paint})` : paint;
       labelsEl.appendChild(el);
     });
   }
