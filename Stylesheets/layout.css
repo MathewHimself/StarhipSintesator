@@ -153,7 +153,7 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
   position: absolute; left: 0; top: 0; transform: translate(-50%, -100%);
   display: inline-flex; align-items: center; gap: 6px;
   padding: 5px 12px; border-radius: 99px;
-  background: #fff; border: 1px solid var(--line);
+  background: #fff;
   font-size: 12px; white-space: nowrap;
 }
 .label__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tiffany); }
@@ -170,7 +170,7 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 }
 .hint.is-hidden { opacity: 0; }
 .toast {
-  position: absolute; left: 50%; top: 28px; transform: translate(-50%, -8px);
+  position: absolute; left: 50%; top: 104px; transform: translate(-50%, -8px);
   padding: 8px 16px; border-radius: 99px; background: var(--text); color: #fff;
   font-size: 13px; pointer-events: none; opacity: 0;
 }
@@ -194,26 +194,25 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 .dot--pluck { background: var(--pluck); }
 .dot--noise { background: var(--noise); }
 
-/* ---------- Размер (слева) ---------- */
-.sizes {
+/* ---------- Добавить звезду (слева) ---------- */
+.side {
   position: fixed; left: 44px; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
-.sizes__title { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
-.size {
-  width: 76px; height: 102px; border-radius: 30px;
+.side__title { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.add {
+  width: 76px; height: 108px; border-radius: 30px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  background: var(--tiffany-ghost);
+  background: var(--tiffany); color: #fff;
 }
-.size:hover { background: var(--tiffany-soft); }
-.size__icon { width: 30px; height: 30px; fill: var(--tiffany); }
-.size__link { fill: none; stroke: var(--tiffany); stroke-width: 1.4; }
-.size__name { font-size: 12px; font-weight: 600; }
-.size__count { font-size: 10px; color: var(--muted); }
-.size[aria-pressed="true"] { background: var(--tiffany); color: #fff; }
-.size[aria-pressed="true"] .size__icon { fill: #fff; }
-.size[aria-pressed="true"] .size__link { stroke: #fff; }
-.size[aria-pressed="true"] .size__count { color: rgba(255,255,255,.85); }
+.add:hover { background: var(--tiffany-deep); }
+.add:disabled { background: var(--tiffany-ghost); color: var(--muted); cursor: default; }
+.add__icon { width: 32px; height: 32px; fill: currentColor; }
+.add__plus { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.add__name { font-size: 12px; font-weight: 600; }
+.add__count { font-size: 10px; opacity: .85; }
+
+.credit { position: absolute; right: 20px; bottom: 14px; font-size: 10px; color: #B5BCBE; pointer-events: none; }
 
 /* ---------- Нижняя панель ---------- */
 .bar {
@@ -242,21 +241,6 @@ button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 }
 .round:hover { background: var(--tiffany-soft); }
 
-.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-.chips:empty { display: none; }
-.chip {
-  display: inline-flex; align-items: baseline; gap: 6px; flex: none;
-  padding: 7px 14px; border-radius: 99px; background: var(--tiffany-soft);
-  font-size: 13px; font-weight: 600; white-space: nowrap;
-}
-.chip__state { font-size: 10px; font-weight: 500; color: var(--tiffany-deep); }
-.chip.is-muted { background: var(--grey-soft); color: var(--muted); }
-.chip.is-muted .chip__state { color: var(--muted); }
-.chip.is-waiting { background: var(--tiffany-ghost); }
-.chip.is-waiting .chip__state { color: var(--muted); }
-
 .pill { padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; }
-.pill--new { background: var(--tiffany-ghost); color: var(--tiffany); }
-.pill--new:hover { background: var(--tiffany-soft); }
 .pill--clear { background: var(--grey-soft); color: #5E6669; }
 .pill--clear:hover { background: #E8ECEC; }

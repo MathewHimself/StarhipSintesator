@@ -1,7 +1,7 @@
 /* Созвездия — звёздный синтезатор на Tone.js.
    Каждая звезда — слой мелодии со своим звуком. Соедини звёзды линиями —
    созвездие начнёт играть, обходя звёзды по линиям. Высота звезды на небе = высота ноты.
-   Несколько созвездий звучат одновременно. */
+   На небе одно созвездие; кнопка слева добавляет в него случайную звезду. */
 (() => {
   'use strict';
 
@@ -23,7 +23,7 @@
     large:  { n: 7, name: 'большое', spread: 2.6 }
   };
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-  const MAX_GROUPS = 4;
+  const MAX_STARS = 12;
   const SCALE = ['C', 'D', 'E', 'G', 'A'];       // мажорная пентатоника: любые сочетания звучат мягко
   const TEMPO_MIN = 56, TEMPO_MAX = 168, TEMPO_STEP = 4;
 
@@ -37,20 +37,19 @@
   const dragLine = $('drag-line');
   const hintEl = $('hint');
   const toastEl = $('toast');
-  const chipsEl = $('chips');
+  const addBtn = $('add-star');
+  const countEl = $('star-count');
   const playBtn = $('play');
   const tempoEl = $('tempo');
-  const sizesEl = document.querySelector('.sizes');
+  const sizesEl = document.querySelector('.side');
   const barEl = document.querySelector('.bar');
   const legendEl = document.querySelector('.legend');
-  const sizeBtns = [...document.querySelectorAll('.size')];
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   /* ---------- Состояние ---------- */
   const stars = new Map();   // id → { id, group, voice, nx, ny, k, el, x, y, d }
   let groups = [];           // { id, name, size, starIds, edges: [[a,b]], muted, step, walk, prev }
   let starSeq = 0, groupSeq = 0, nameSeq = 0;
-  let selectedSize = 'medium';
   let playing = false;
   let tempo = 92;
   let drag = null;
@@ -138,13 +137,14 @@
       volume: -21
     }).connect(arpFilter);
 
-    const choirFilter = new Tone.Filter({ frequency: 1000, type: 'bandpass', Q: 0.7 }).connect(reverb);
-    const choirChorus = new Tone.Chorus(2.5, 3.5, 0.7).connect(choirFilter).start();
-    const choir = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'fattriangle', count: 3, spread: 22 },
-      envelope: { attack: 0.3, decay: 0.3, sustain: 0.8, release: 1.6 },
-      volume: -8
-    }).connect(choirChorus);
+    // Хор — живые голоса (сэмплы «Choir Aahs» из FluidR3 GM, CC BY 3.0)
+    const choir = new Tone.Sampler({
+      urls: { C3: 'C3.mp3', 'F#3': 'Gb3.mp3', C4: 'C4.mp3', 'F#4': 'Gb4.mp3', C5: 'C5.mp3' },
+      baseUrl: 'audio/choir/',
+      attack: 0.08,
+      release: 1.4,
+      volume: -6
+    }).connect(reverb);
 
     const pluck = new Tone.PluckSynth({ attackNoise: 1.2, dampening: 3600, resonance: 0.93, volume: -3 }).connect(delay);
 
@@ -186,7 +186,9 @@
       case 'arp':
         [0, 2, 4].forEach((o, i) => v.arp.triggerAttackRelease(note(d + o, 4), '32n', time + i * s16, 0.8));
         break;
-      case 'choir':   v.choir.triggerAttackRelease([note(d, 3), note(d + 2, 3)], '4n.', time, 0.6); break;
+      case 'choir':
+        if (v.choir.loaded) v.choir.triggerAttackRelease([note(d, 3), note(d + 2, 3)], '2n', time, 0.75);
+        break;
       case 'pluck':   v.pluck.triggerAttackRelease(note(d, 3), '8n', time); break;
       case 'noise':
         v.noise.triggerAttackRelease('32n', time, 0.9);
@@ -226,11 +228,6 @@
 
   /* ---------- Созвездия ---------- */
   function spawnGroup(sizeKey) {
-    const max = window.innerWidth <= 760 ? 2 : MAX_GROUPS;
-    if (groups.length >= max) {
-      toast(`На небе уже ${max} созвездия. Очисти небо, чтобы начать новое`);
-      return;
-    }
     const size = SIZES[sizeKey];
     const a = safeArea();
     const base = starBase();
@@ -294,6 +291,34 @@
     return star;
   }
 
+  /* Кнопка слева: одна случайная звезда в свободном месте рядом с созвездием */
+  function addStar() {
+    const g = groups[0];
+    if (!g) return;
+    if (g.starIds.length >= MAX_STARS) { toast(`В созвездии уже ${MAX_STARS} звёзд — это максимум`); return; }
+    const a = safeArea();
+    const base = starBase();
+    const list = g.starIds.map((id) => stars.get(id));
+    const cx = list.reduce((s, x) => s + x.x, 0) / list.length;
+    const cy = list.reduce((s, x) => s + x.y, 0) / list.length;
+    const reach = base * (2.4 + list.length * 0.18);
+    let best = null, room = -1;
+    for (let i = 0; i < 80; i++) {
+      const ang = rand(0, Math.PI * 2), r = rand(0.4, 1) * reach;
+      const x = clamp(cx + Math.cos(ang) * r * 1.2, a.left, a.right);
+      const y = clamp(cy + Math.sin(ang) * r * 0.85, a.top, a.bottom);
+      const gap = Math.min(...list.map((p) => Math.hypot(p.x - x, p.y - y)));
+      const score = Math.min(gap, base * 2.2) - Math.hypot(x - cx, y - cy) * 0.05;
+      if (score > room) { room = score; best = { x, y }; }
+    }
+    const voice = VOICE_KEYS[Math.floor(Math.random() * VOICE_KEYS.length)];
+    const star = makeStar(g, voice, best.x, best.y, a);
+    g.starIds.push(star.id);
+    g.announced = false;
+    render();
+    toast(`Новая звезда: ${VOICES[voice].name}. Соедини её с созвездием`);
+  }
+
   /* Порядок обхода: по линиям от первой соединённой звезды */
   function rebuildWalk(g) {
     const adj = new Map();
@@ -318,7 +343,6 @@
   function connect(aId, bId) {
     const a = stars.get(aId), b = stars.get(bId);
     if (!a || !b || aId === bId) return;
-    if (a.group !== b.group) { toast('Соединять можно звёзды одного созвездия'); return; }
     const g = groups.find((x) => x.id === a.group);
     if (hasEdge(g, aId, bId)) return;
     const wasSilent = g.walk.length < 2;
@@ -327,7 +351,7 @@
     if (wasSilent && g.walk.length >= 2) { g.step = 0; g.prev = null; }
     if (g.walk.length === g.starIds.length && !g.announced) {
       g.announced = true;
-      toast(`${g.name} собрано — все ${g.starIds.length} звёзд звучат`);
+      toast(`Созвездие собрано — все звёзды звучат (${g.starIds.length})`);
     }
     if (!playing && audio) setPlaying(true);
     render();
@@ -348,7 +372,6 @@
     stars.clear();
     nameSeq = 0;
     spawnGroup('medium');
-    selectSize('medium');
   }
 
   /* ---------- Отрисовка ---------- */
@@ -379,7 +402,9 @@
     edgesEl.innerHTML = lines;
 
     renderLabels(W);
-    renderChips();
+    const n = groups[0] ? groups[0].starIds.length : 0;
+    countEl.textContent = `${n} из ${MAX_STARS}`;
+    addBtn.disabled = n >= MAX_STARS;
     hintEl.classList.toggle('is-hidden', groups.some((g) => g.edges.length));
   }
 
@@ -391,29 +416,15 @@
       const top = Math.min(...list.map((s) => s.y - s.d / 2)) - 18;
       const first = list[0];
       const meta = g.walk.length >= 2
-        ? `· ${SIZES[g.size].name} · ${g.walk.length}/${g.starIds.length} ★`
-        : `· ${SIZES[g.size].name} · соедини звёзды`;
+        ? `· ${g.walk.length} из ${g.starIds.length} ★`
+        : '· соедини звёзды';
       const el = document.createElement('div');
       el.className = 'label' + (playing && !g.muted && g.walk.length >= 2 ? ' is-playing' : '');
-      el.innerHTML = `<span class="label__dot dot--${first.voice}"></span><span class="label__name">${g.name}</span>` +
+      el.innerHTML = `<span class="label__dot dot--${first.voice}"></span><span class="label__name">Созвездие</span>` +
         `<span class="label__meta">${meta}</span><span class="label__eq"><i></i><i></i><i></i></span>`;
       el.style.left = `${clamp(cx, 130, W - 130)}px`;
       el.style.top = `${Math.max(top, 40)}px`;
       labelsEl.appendChild(el);
-    });
-  }
-
-  function renderChips() {
-    chipsEl.innerHTML = '';
-    groups.forEach((g) => {
-      const waiting = g.walk.length < 2;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'chip' + (waiting ? ' is-waiting' : g.muted ? ' is-muted' : '');
-      chip.dataset.group = g.id;
-      chip.setAttribute('aria-pressed', String(!g.muted && !waiting));
-      chip.innerHTML = `${g.name}<span class="chip__state">${waiting ? 'ждёт связей' : g.muted ? 'тихо' : 'звучит'}</span>`;
-      chipsEl.appendChild(chip);
     });
   }
 
@@ -435,11 +446,6 @@
     if (audio) Tone.Transport.bpm.rampTo(tempo, 0.2);
   }
 
-  function selectSize(key) {
-    selectedSize = key;
-    sizeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === key)));
-  }
-
   // Звук включается с первого касания (так требуют браузеры)
   let firstGesture = true;
   const gesture = (e) => {
@@ -458,22 +464,8 @@
   });
   $('tempo-down').addEventListener('click', () => setTempo(tempo - TEMPO_STEP));
   $('tempo-up').addEventListener('click', () => setTempo(tempo + TEMPO_STEP));
-  $('new').addEventListener('click', () => spawnGroup(selectedSize));
+  addBtn.addEventListener('click', addStar);
   $('clear').addEventListener('click', clearSky);
-  sizeBtns.forEach((b) => b.addEventListener('click', () => {
-    selectSize(b.dataset.size);
-    spawnGroup(b.dataset.size);
-  }));
-
-  chipsEl.addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip) return;
-    const g = groups.find((x) => x.id === Number(chip.dataset.group));
-    if (!g) return;
-    if (g.walk.length < 2) { toast('Сначала соедини звёзды этого созвездия'); return; }
-    g.muted = !g.muted;
-    render();
-  });
 
   edgesEl.addEventListener('click', (e) => {
     const hit = e.target.closest('.edge-hit');
@@ -543,6 +535,5 @@
 
   /* ---------- Старт: несоединённое созвездие среднего размера ---------- */
   setTempo(tempo);
-  selectSize('medium');
   spawnGroup('medium');
 })();

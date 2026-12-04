@@ -1,6 +1,6 @@
 /* Переходы и анимации. У каждой звезды свой эффект — по её роли в музыке. */
 
-.size, .play, .round, .pill, .chip, .edge, .hint, .label { transition: background .2s ease, color .2s ease, opacity .3s ease, stroke-width .15s ease; }
+.add, .play, .round, .pill, .edge, .hint, .label { transition: background .2s ease, color .2s ease, opacity .3s ease, stroke-width .15s ease; }
 .play__icon { transition: opacity .15s ease; }
 .toast { transition: opacity .25s ease, transform .25s ease; }
 .star::before { transition: opacity .4s ease; }
