@@ -1,40 +1,32 @@
-/* Медиазапросы, от больших экранов к маленьким */
+/* Медиазапросы: от больших экранов к маленьким */
+
 @media (max-width: 1280px) {
-  .chords { width: min(78vw, 1101px); height: 104px; }
-  .chord__name { font-size: 22px; }
+  .legend { gap: 12px; padding: 8px 14px; top: 24px; right: 24px; }
+  .sizes { left: 24px; }
 }
 
-@media (max-height: 760px) and (min-width: 701px) {
-  .pedal--drive { height: 230px; top: 36vh; }
-  .pedal--delay { height: 170px; }
-  .rack { top: 22vh; gap: 24px; }
-  .chords { height: 92px; }
+@media (max-width: 1000px) {
+  .legend { display: none; }
+  .hint { bottom: 120px; }
 }
 
-@media (max-width: 700px) {
-  .hint { top: auto; bottom: 196px; font-size: 13px; }
-  .plug { min-height: 48px; padding: 8px 14px 8px 10px; }
-  .plug__icon { width: 24px; height: 24px; }
-  /* педали ложатся в ряд над аккордами, как педалборд */
-  .pedal { width: auto; height: 56px; flex-direction: row; padding: 0 8px 0 16px; gap: 10px; border-radius: 28px; }
-  .pedal__name, .pedal--chorus .pedal__name { writing-mode: horizontal-tb; transform: none; font-size: 12px; }
-  .pedal__knob { display: none; }
-  .pedal__switch, .pedal--chorus .pedal__switch { width: 36px; height: 36px; }
-  .pedal--drive { left: 16px; top: auto; bottom: 132px; height: 56px; }
-  .rack { right: 16px; top: auto; bottom: 132px; flex-direction: row; gap: 8px; }
-  .pedal--chorus, .pedal--delay { height: 56px; }
-  .chords { width: calc(100% - 32px); height: 108px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; border-radius: 28px; }
-  .chord { border-radius: 20px; }
-  .chord__name { font-size: 18px; }
-  .chord__key { display: none; }
-}
+@media (max-width: 760px) {
+  .sizes {
+    top: 16px; left: 50%; transform: translateX(-50%);
+    flex-direction: row; gap: 8px;
+  }
+  .sizes__title { display: none; }
+  .size { width: auto; height: 44px; padding: 0 14px; flex-direction: row; gap: 6px; border-radius: 99px; }
+  .size__icon { width: 20px; height: 20px; }
+  .size__count { display: none; }
 
-@media (max-width: 400px) {
-  .pedal { padding: 0 6px 0 12px; gap: 6px; }
-  .pedal__name, .pedal--chorus .pedal__name { font-size: 11px; }
-  .pedal__switch, .pedal--chorus .pedal__switch { width: 30px; height: 30px; }
-}
-
-@media (max-width: 700px) {
-  .credit { top: 92px; left: 16px; right: auto; }
+  .bar {
+    bottom: 16px; flex-wrap: wrap; justify-content: center; gap: 8px;
+    border-radius: 28px; padding: 10px; width: calc(100vw - 32px);
+  }
+  .bar__divider { display: none; }
+  .chips { order: 5; width: 100%; justify-content: center; }
+  .play { width: 42px; height: 42px; }
+  .hint { bottom: auto; top: 76px; font-size: 12px; width: calc(100vw - 32px); }
+  .toast { top: 70px; }
 }

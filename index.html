@@ -3,53 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="claude:viewport-fit-sides" content="cover">
-  <title>Синтезатор 2.0</title>
+  <title>Созвездия — звёздный синтезатор</title>
+  <meta name="description" content="Соединяй звёзды в созвездия и слушай, как звучит небо. Веб-синтезатор на Tone.js.">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="Stylesheets/style.css">
 </head>
 <body>
 
-  <main class="stage">
-    <canvas class="stage__canvas" id="scene" aria-label="3D-гитара. Нажми, чтобы сыграть аккорд"></canvas>
+  <main class="sky" id="sky" aria-label="Звёздное небо">
+    <span class="sparkle sparkle--1" aria-hidden="true"></span>
+    <span class="sparkle sparkle--2" aria-hidden="true"></span>
+    <span class="sparkle sparkle--3" aria-hidden="true"></span>
+    <span class="sparkle sparkle--4" aria-hidden="true"></span>
+    <span class="sparkle sparkle--5" aria-hidden="true"></span>
+    <span class="sparkle sparkle--6" aria-hidden="true"></span>
+    <span class="sparkle sparkle--7" aria-hidden="true"></span>
+    <span class="sparkle sparkle--8" aria-hidden="true"></span>
+    <span class="sparkle sparkle--9" aria-hidden="true"></span>
+    <span class="sparkle sparkle--10" aria-hidden="true"></span>
 
-    <button class="plug" id="plug" type="button" aria-pressed="false">
-      <svg class="plug__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></svg>
-      <span class="plug__text">
-        <span class="plug__state" id="plug-state">Без усилителя</span>
-        <span class="plug__hint">Подключить</span>
-      </span>
-      <span class="plug__led" aria-hidden="true"></span>
-    </button>
+    <svg class="sky__lines" id="lines" aria-hidden="true">
+      <defs id="line-defs"></defs>
+      <g id="edges"></g>
+      <line class="drag-line" id="drag-line" x1="0" y1="0" x2="0" y2="0"></line>
+    </svg>
+    <div class="sky__labels" id="labels"></div>
+    <div class="sky__stars" id="stars"></div>
 
-    <p class="hint" id="hint">Нажми на гитару, чтобы сыграть аккорд</p>
-
-    <button class="pedal pedal--drive" type="button" data-fx="drive" aria-pressed="false">
-      <span class="pedal__led"></span>
-      <span class="pedal__knob"></span>
-      <span class="pedal__name">Перегруз</span>
-      <span class="pedal__switch"></span>
-    </button>
-
-    <div class="rack">
-      <button class="pedal pedal--chorus" type="button" data-fx="chorus" aria-pressed="false">
-        <span class="pedal__led"></span>
-        <span class="pedal__name">Хорус</span>
-        <span class="pedal__switch"></span>
-      </button>
-      <button class="pedal pedal--delay" type="button" data-fx="delay" aria-pressed="false">
-        <span class="pedal__led"></span>
-        <span class="pedal__knob"></span>
-        <span class="pedal__name">Эхо</span>
-        <span class="pedal__switch"></span>
-      </button>
-    </div>
-
-    <p class="credit">Сэмплы гитары: tonejs-instruments, CC BY 3.0</p>
-
-    <nav class="chords" id="chords" aria-label="Аккорды"></nav>
+    <p class="hint" id="hint">Тяни от звезды к звезде, чтобы собрать созвездие</p>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
   </main>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <ul class="legend" aria-label="Звуки звёзд">
+    <li class="legend__item"><span class="dot dot--bass"></span>Бас</li>
+    <li class="legend__item"><span class="dot dot--bell"></span>Колокол</li>
+    <li class="legend__item"><span class="dot dot--ambient"></span>Эмбиент</li>
+    <li class="legend__item"><span class="dot dot--pad"></span>Пэд</li>
+    <li class="legend__item"><span class="dot dot--arp"></span>Арп</li>
+    <li class="legend__item"><span class="dot dot--choir"></span>Хор</li>
+    <li class="legend__item"><span class="dot dot--pluck"></span>Щипок</li>
+    <li class="legend__item"><span class="dot dot--noise"></span>Шум</li>
+  </ul>
+
+  <aside class="sizes" aria-label="Размер нового созвездия">
+    <p class="sizes__title">Размер</p>
+    <button class="size" type="button" data-size="large" aria-pressed="false">
+      <svg class="size__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path class="size__link" d="M7 9 16 7 25 13 21 24 10 21 7 9M16 7 21 24"/>
+        <circle cx="7" cy="9" r="3"/><circle cx="16" cy="7" r="2.4"/><circle cx="25" cy="13" r="2.6"/>
+        <circle cx="21" cy="24" r="3"/><circle cx="10" cy="21" r="2.4"/>
+      </svg>
+      <span class="size__name">Большое</span>
+      <span class="size__count">7 звёзд</span>
+    </button>
+    <button class="size" type="button" data-size="medium" aria-pressed="true">
+      <svg class="size__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path class="size__link" d="M8 10 23 9 16 22 8 10"/>
+        <circle cx="8" cy="10" r="3.4"/><circle cx="23" cy="9" r="2.8"/><circle cx="16" cy="22" r="3.8"/>
+      </svg>
+      <span class="size__name">Среднее</span>
+      <span class="size__count">5 звёзд</span>
+    </button>
+    <button class="size" type="button" data-size="small" aria-pressed="false">
+      <svg class="size__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="4.5"/>
+      </svg>
+      <span class="size__name">Малое</span>
+      <span class="size__count">3 звезды</span>
+    </button>
+  </aside>
+
+  <footer class="bar">
+    <button class="play" id="play" type="button" aria-pressed="false" aria-label="Играть">
+      <svg class="play__icon play__icon--play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg class="play__icon play__icon--pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+    </button>
+
+    <span class="bar__divider" aria-hidden="true"></span>
+
+    <div class="tempo" role="group" aria-label="Темп">
+      <span class="tempo__label">Темп</span>
+      <button class="round" id="tempo-down" type="button" aria-label="Медленнее">−</button>
+      <output class="tempo__value" id="tempo">92</output>
+      <button class="round" id="tempo-up" type="button" aria-label="Быстрее">+</button>
+    </div>
+
+    <span class="bar__divider" aria-hidden="true"></span>
+
+    <div class="chips" id="chips" aria-label="Созвездия"></div>
+    <button class="pill pill--new" id="new" type="button">+ новое</button>
+
+    <span class="bar__divider" aria-hidden="true"></span>
+
+    <button class="pill pill--clear" id="clear" type="button">Очистить небо</button>
+  </footer>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script src="Javascripts/scripts.js"></script>
 </body>

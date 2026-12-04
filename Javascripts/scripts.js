@@ -1,475 +1,548 @@
-(function () {
-  "use strict";
+/* Созвездия — звёздный синтезатор на Tone.js.
+   Каждая звезда — слой мелодии со своим звуком. Соедини звёзды линиями —
+   созвездие начнёт играть, обходя звёзды по линиям. Высота звезды на небе = высота ноты.
+   Несколько созвездий звучат одновременно. */
+(() => {
+  'use strict';
 
-  /* ================= Данные ================= */
-  // Аккорды: MIDI-ноты по струнам от 6-й (E2) к 1-й (E4), -1 = струна не звучит
-  var CHORDS = [
-    { name: "Am", notes: [-1, 45, 52, 57, 60, 64] },
-    { name: "F",  notes: [41, 48, 53, 57, 60, 65] },
-    { name: "C",  notes: [-1, 48, 52, 55, 60, 64] },
-    { name: "G",  notes: [43, 47, 50, 55, 59, 67] },
-    { name: "E",  notes: [40, 47, 52, 56, 59, 64] },
-    { name: "Dm", notes: [-1, -1, 50, 57, 62, 65] },
-    { name: "Em", notes: [40, 47, 52, 55, 59, 64] },
-    { name: "D",  notes: [-1, -1, 50, 57, 62, 66] }
-  ];
+  /* ---------- Данные ---------- */
+  const VOICES = {
+    bass:    { name: 'Бас',     k: 1.2,  fx: 1500 },
+    bell:    { name: 'Колокол', k: 0.9,  fx: 1000 },
+    ambient: { name: 'Эмбиент', k: 1.0,  fx: 2400 },
+    pad:     { name: 'Пэд',     k: 1.1,  fx: 2600 },
+    arp:     { name: 'Арпеджио', k: 0.82, fx: 1500 },
+    choir:   { name: 'Хор',     k: 1.05, fx: 1600 },
+    pluck:   { name: 'Щипок',   k: 0.9,  fx: 400 },
+    noise:   { name: 'Шум',     k: 0.92, fx: 350 }
+  };
+  const VOICE_KEYS = Object.keys(VOICES);
+  const SIZES = {
+    small:  { n: 3, name: 'малое',   spread: 1.45 },
+    medium: { n: 5, name: 'среднее', spread: 2.05 },
+    large:  { n: 7, name: 'большое', spread: 2.6 }
+  };
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  const MAX_GROUPS = 4;
+  const SCALE = ['C', 'D', 'E', 'G', 'A'];       // мажорная пентатоника: любые сочетания звучат мягко
+  const TEMPO_MIN = 56, TEMPO_MAX = 168, TEMPO_STEP = 4;
 
-  var state = { chord: 0, plugged: false, fx: { drive: false, chorus: false, delay: false } };
+  /* ---------- Элементы ---------- */
+  const $ = (id) => document.getElementById(id);
+  const sky = $('sky');
+  const starsEl = $('stars');
+  const edgesEl = $('edges');
+  const defsEl = $('line-defs');
+  const labelsEl = $('labels');
+  const dragLine = $('drag-line');
+  const hintEl = $('hint');
+  const toastEl = $('toast');
+  const chipsEl = $('chips');
+  const playBtn = $('play');
+  const tempoEl = $('tempo');
+  const sizesEl = document.querySelector('.sizes');
+  const barEl = document.querySelector('.bar');
+  const legendEl = document.querySelector('.legend');
+  const sizeBtns = [...document.querySelectorAll('.size')];
+  const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  var stageEl = document.querySelector(".stage");
-  var canvas = document.getElementById("scene");
-  var plugBtn = document.getElementById("plug");
-  var plugState = document.getElementById("plug-state");
-  var plugHint = plugBtn.querySelector(".plug__hint");
-  var hint = document.getElementById("hint");
-  var chordsEl = document.getElementById("chords");
-  var pedals = Array.prototype.slice.call(document.querySelectorAll(".pedal"));
+  /* ---------- Состояние ---------- */
+  const stars = new Map();   // id → { id, group, voice, nx, ny, k, el, x, y, d }
+  let groups = [];           // { id, name, size, starIds, edges: [[a,b]], muted, step, walk, prev }
+  let starSeq = 0, groupSeq = 0, nameSeq = 0;
+  let selectedSize = 'medium';
+  let playing = false;
+  let tempo = 92;
+  let drag = null;
+  let audio = null;
 
-  stageEl.classList.add("is-unplugged");
+  /* ---------- Утилиты ---------- */
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const edgeKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const hasEdge = (g, a, b) => g.edges.some(([x, y]) => edgeKey(x, y) === edgeKey(a, b));
 
-  /* ================= Звук (Tone.js) ================= */
-  var audio = null;
+  let toastTimer = 0;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-on'), 2400);
+  }
 
+  /* Свободная область неба: без левой плашки, легенды и нижней панели */
+  function safeArea() {
+    const W = window.innerWidth, H = window.innerHeight;
+    const s = sizesEl.getBoundingClientRect();
+    const b = barEl.getBoundingClientRect();
+    const l = legendEl.getBoundingClientRect();
+    const mobile = W <= 760;
+    let left = 40, top = 70, right = W - 40, bottom = b.top - 56;
+    if (mobile) { left = 28; right = W - 28; top = s.bottom + 74; }
+    else left = s.right + 110;
+    if (l.height > 0) top = Math.max(top, l.bottom + 64);
+    return { left, top, right, bottom, W, H };
+  }
+
+  function starBase() {
+    const a = safeArea();
+    return clamp(Math.min(a.right - a.left, a.bottom - a.top) * 0.11, 38, 80);
+  }
+
+  /* ---------- Звук ---------- */
   function buildAudio() {
-    var master = new Tone.Limiter(-1).toDestination();
-    var reverb = new Tone.Reverb({ decay: 2.4, wet: 0.2 }).connect(master);
-    var delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.38, wet: 0 }).connect(reverb);
-    var chorus = new Tone.Chorus({ frequency: 1.4, delayTime: 3.5, depth: 0.7, wet: 0 }).connect(delay).start();
-    var driveTrim = new Tone.Gain(1).connect(chorus);
-    var drive = new Tone.Distortion({ distortion: 0.9, wet: 0 }).connect(driveTrim);
+    const limiter = new Tone.Limiter(-1).toDestination();
+    const master = new Tone.Gain(0.85).connect(limiter);
+    const reverb = new Tone.Reverb({ decay: 5.5, wet: 0.38 }).connect(master);
+    const delay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.3, wet: 0.22 }).connect(reverb);
 
-    // «Комбик»: лёгкий перегруз, эквалайзер, фильтр кабинета
-    var cab = new Tone.Filter({ type: "lowpass", frequency: 4800, Q: 0.9, rolloff: -24 }).connect(drive);
-    var eq = new Tone.EQ3({ low: 1.5, mid: 2.5, high: -1, lowFrequency: 180, highFrequency: 3200 }).connect(cab);
-    var ampDrive = new Tone.Distortion({ distortion: 0.12, wet: 0.7 }).connect(eq);
-    var preHp = new Tone.Filter({ type: "highpass", frequency: 90 }).connect(ampDrive);
-    var plugGain = new Tone.Gain(0).connect(preHp);
+    const bass = new Tone.MonoSynth({
+      oscillator: { type: 'fatsawtooth', count: 2, spread: 14 },
+      filter: { type: 'lowpass', Q: 2 },
+      filterEnvelope: { attack: 0.005, decay: 0.25, sustain: 0.25, release: 0.5, baseFrequency: 80, octaves: 2.8 },
+      envelope: { attack: 0.005, decay: 0.3, sustain: 0.55, release: 0.6 },
+      volume: -11
+    }).connect(master);
 
-    // Без подключения: тонкий сухой звук корпуса
-    var dryOut = new Tone.Gain(0.35).connect(master);
-    var lp = new Tone.Filter({ type: "lowpass", frequency: 5000 }).connect(dryOut);
-    var hp = new Tone.Filter({ type: "highpass", frequency: 420, rolloff: -24 }).connect(lp);
-    var unplugGain = new Tone.Gain(1).connect(hp);
+    const bell = new Tone.PolySynth(Tone.FMSynth, {
+      harmonicity: 3.01, modulationIndex: 11,
+      envelope: { attack: 0.001, decay: 1.6, sustain: 0, release: 1.6 },
+      modulation: { type: 'square' },
+      modulationEnvelope: { attack: 0.002, decay: 0.35, sustain: 0, release: 0.4 },
+      volume: -17
+    }).connect(delay);
 
-    var bus = new Tone.Gain(0.9);
-    bus.connect(plugGain);
-    bus.connect(unplugGain);
+    const ambient = new Tone.PolySynth(Tone.AMSynth, {
+      harmonicity: 1.5,
+      envelope: { attack: 1.1, decay: 0.6, sustain: 0.8, release: 3.5 },
+      modulationEnvelope: { attack: 1.5, decay: 0.5, sustain: 1, release: 3 },
+      volume: -17
+    }).connect(reverb);
 
-    // Настоящие сэмплы электрогитары (tonejs-instruments, MIT), Tone.js подстраивает высоту между ними
-    var files = ["A2", "A3", "A4", "A5", "C3", "C4", "C5", "C6", "Cs2", "Ds3", "Ds4", "Ds5", "E2", "Fs2", "Fs3", "Fs4", "Fs5"];
-    var urls = {};
-    files.forEach(function (f) { urls[f.replace("s", "#")] = f + ".mp3"; });
-    var guitar = new Tone.Sampler({ urls: urls, baseUrl: "audio/guitar/", release: 0.4 }).connect(bus);
-    var strings = guitar;
+    const padFilter = new Tone.Filter(1300, 'lowpass').connect(reverb);
+    const pad = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'fatsawtooth', count: 3, spread: 28 },
+      envelope: { attack: 0.7, decay: 0.4, sustain: 0.7, release: 2.6 },
+      volume: -25
+    }).connect(padFilter);
 
-    // Щелчок и гул при подключении штекера
-    var click = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.001, decay: 0.04, sustain: 0 }, volume: -14 }).connect(master);
-    var humGain = new Tone.Gain(0).connect(master);
-    var hum1 = new Tone.Oscillator(50, "sine").connect(humGain).start();
-    var hum2 = new Tone.Oscillator(100, "triangle");
-    hum2.volume.value = -10;
-    hum2.connect(humGain).start();
+    const arpFilter = new Tone.Filter(2800, 'lowpass').connect(delay);
+    const arp = new Tone.Synth({
+      oscillator: { type: 'square' },
+      envelope: { attack: 0.002, decay: 0.12, sustain: 0, release: 0.12 },
+      volume: -21
+    }).connect(arpFilter);
 
-    return {
-      strings: strings, plugGain: plugGain, unplugGain: unplugGain,
-      drive: drive, driveTrim: driveTrim, chorus: chorus, delay: delay,
-      click: click, humGain: humGain, hum: [hum1, hum2]
-    };
+    const choirFilter = new Tone.Filter({ frequency: 1000, type: 'bandpass', Q: 0.7 }).connect(reverb);
+    const choirChorus = new Tone.Chorus(2.5, 3.5, 0.7).connect(choirFilter).start();
+    const choir = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'fattriangle', count: 3, spread: 22 },
+      envelope: { attack: 0.3, decay: 0.3, sustain: 0.8, release: 1.6 },
+      volume: -8
+    }).connect(choirChorus);
+
+    const pluck = new Tone.PluckSynth({ attackNoise: 1.2, dampening: 3600, resonance: 0.93, volume: -3 }).connect(delay);
+
+    const noiseFilter = new Tone.Filter(5200, 'highpass').connect(master);
+    const noise = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.002, decay: 0.08, sustain: 0, release: 0.04 },
+      volume: -20
+    }).connect(noiseFilter);
+
+    Tone.Transport.bpm.value = tempo;
+    Tone.Transport.scheduleRepeat(onBeat, '4n');
+    return { bass, bell, ambient, pad, arp, choir, pluck, noise };
   }
 
-  // Сэмплы начинают грузиться сразу, а звук включается с первого клика
-  var loaded = Promise.resolve(false);
-  if (typeof Tone !== "undefined") {
-    try {
-      audio = buildAudio();
-      loaded = Tone.loaded().then(function () { return true; }).catch(function () { return false; });
-    } catch (e) { audio = null; }
+  async function unlockAudio() {
+    try { await Tone.start(); } catch (e) { /* браузер разрешит со следующего касания */ }
+    if (!audio) audio = buildAudio();
   }
 
-  function ensureAudio() {
-    if (!audio) return Promise.resolve(false);
-    return Tone.start().then(function () { return loaded; }).catch(function () { return false; });
+  /* Высота ноты = высота звезды на небе (0 — низ, 6 — верх) */
+  function degreeOf(star) {
+    const a = safeArea();
+    const t = 1 - (star.y - a.top) / Math.max(1, a.bottom - a.top);
+    return clamp(Math.round(t * 6), 0, 6);
   }
+  const note = (deg, oct) => SCALE[((deg % 5) + 5) % 5] + (oct + Math.floor(deg / 5));
 
-  function setParam(p, v) { try { if (p && "value" in p) p.value = v; } catch (e) { /* параметр недоступен */ } }
-
-  function applyPlug(withSound) {
+  function playStar(star, time) {
     if (!audio) return;
-    var on = state.plugged;
-    audio.plugGain.gain.rampTo(on ? 1.1 : 0, 0.06);
-    audio.unplugGain.gain.rampTo(on ? 0 : 1, 0.06);
-    if (withSound) {
-      var t = Tone.now();
-      audio.click.triggerAttackRelease(0.03, t);
-      if (on) {
-        audio.humGain.gain.cancelScheduledValues(t);
-        audio.humGain.gain.setValueAtTime(0, t);
-        audio.humGain.gain.linearRampToValueAtTime(0.22, t + 0.04);
-        audio.humGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    const d = degreeOf(star);
+    const s16 = Tone.Time('16n').toSeconds();
+    const v = audio;
+    switch (star.voice) {
+      case 'bass':    v.bass.triggerAttackRelease(note(d, 1), '8n', time, 0.9); break;
+      case 'bell':    v.bell.triggerAttackRelease(note(d + 2, 4), '8n', time, 0.8); break;
+      case 'ambient': v.ambient.triggerAttackRelease(note(d, 3), '2n', time, 0.7); break;
+      case 'pad':     v.pad.triggerAttackRelease([note(d, 3), note(d + 2, 3), note(d + 4, 3)], '2n', time, 0.6); break;
+      case 'arp':
+        [0, 2, 4].forEach((o, i) => v.arp.triggerAttackRelease(note(d + o, 4), '32n', time + i * s16, 0.8));
+        break;
+      case 'choir':   v.choir.triggerAttackRelease([note(d, 3), note(d + 2, 3)], '4n.', time, 0.6); break;
+      case 'pluck':   v.pluck.triggerAttackRelease(note(d, 3), '8n', time); break;
+      case 'noise':
+        v.noise.triggerAttackRelease('32n', time, 0.9);
+        v.noise.triggerAttackRelease('32n', time + 2 * s16, 0.5);
+        break;
+    }
+  }
+
+  /* Каждая доля: каждое созвездие делает шаг по своим звёздам */
+  function onBeat(time) {
+    groups.forEach((g) => {
+      if (g.muted || g.walk.length < 2) return;
+      const id = g.walk[g.step % g.walk.length];
+      const prev = g.prev;
+      g.prev = id;
+      g.step++;
+      const star = stars.get(id);
+      if (!star) return;
+      playStar(star, time);
+      Tone.Draw.schedule(() => flash(star, prev), time);
+    });
+  }
+
+  const fxTimers = new Map();
+  function flash(star, prevId) {
+    const el = star.el;
+    el.classList.remove('is-hit');
+    void el.offsetWidth;
+    el.classList.add('is-hit');
+    clearTimeout(fxTimers.get(star.id));
+    fxTimers.set(star.id, setTimeout(() => el.classList.remove('is-hit'), VOICES[star.voice].fx));
+    if (prevId != null) {
+      const line = edgesEl.querySelector(`.edge[data-key="${edgeKey(prevId, star.id)}"]`);
+      if (line) { line.classList.remove('is-lit'); void line.getBBox(); line.classList.add('is-lit'); }
+    }
+  }
+
+  /* ---------- Созвездия ---------- */
+  function spawnGroup(sizeKey) {
+    const max = window.innerWidth <= 760 ? 2 : MAX_GROUPS;
+    if (groups.length >= max) {
+      toast(`На небе уже ${max} созвездия. Очисти небо, чтобы начать новое`);
+      return;
+    }
+    const size = SIZES[sizeKey];
+    const a = safeArea();
+    const base = starBase();
+    const R = base * size.spread;
+    // Растягиваем созвездие по форме свободной области (на телефоне — вертикально)
+    const portrait = (a.bottom - a.top) > (a.right - a.left);
+    const sx = Math.min(portrait ? 0.85 : 1.15, (a.right - a.left) / 2.3 / R);
+    const sy = Math.min(portrait ? 1.35 : 0.85, (a.bottom - a.top) / 2.3 / R);
+    const existing = [...stars.values()];
+
+    // Центр — самое свободное место
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < 60; i++) {
+      const cx = rand(a.left + R * sx, Math.max(a.left + R * sx, a.right - R * sx));
+      const cy = rand(a.top + R * sy, Math.max(a.top + R * sy, a.bottom - R * sy));
+      const score = existing.length
+        ? Math.min(...existing.map((s) => Math.hypot(s.x - cx, s.y - cy) - R * 0.2))
+        : -Math.hypot(cx - (a.left + a.right) / 2, cy - (a.top + a.bottom) / 2);
+      if (score > bestScore) { bestScore = score; best = { cx, cy }; }
+    }
+
+    const g = { id: ++groupSeq, name: `Созвездие ${ROMAN[nameSeq++ % ROMAN.length]}`, size: sizeKey, starIds: [], edges: [], muted: false, step: 0, walk: [], prev: null };
+    const voices = shuffle(VOICE_KEYS).slice(0, size.n);
+    const placed = [];
+    const off = rand(0, Math.PI * 2);
+    voices.forEach((voice, i) => {
+      // Из нескольких попыток берём точку, где до соседей дальше всего
+      let x = best.cx, y = best.cy, room = -1;
+      const others = placed.concat(existing);
+      for (let tries = 0; tries < 60; tries++) {
+        const ang = off + (i / size.n) * Math.PI * 2 + rand(-0.35, 0.35);
+        const r = size.n === 7 && i === 0 ? rand(0, R * 0.2) : R * rand(0.62, 1.05);
+        const tx = clamp(best.cx + Math.cos(ang) * r * sx, a.left, a.right);
+        const ty = clamp(best.cy + Math.sin(ang) * r * sy, a.top, a.bottom);
+        const gap = others.length ? Math.min(...others.map((p) => Math.hypot(p.x - tx, p.y - ty))) : Infinity;
+        if (gap > room) { room = gap; x = tx; y = ty; }
+        if (gap > base * 1.7) break;
       }
-    }
-  }
-
-  function applyFx(name, withPreview) {
-    if (!audio) return;
-    var on = state.fx[name];
-    if (name === "drive") {
-      audio.drive.wet.rampTo(on ? 1 : 0, 0.05);
-      audio.driveTrim.gain.rampTo(on ? 0.55 : 1, 0.05);
-    }
-    if (name === "chorus") audio.chorus.wet.rampTo(on ? 0.65 : 0, 0.05);
-    if (name === "delay") audio.delay.wet.rampTo(on ? 0.35 : 0, 0.05);
-  }
-
-  var STRUM_GAP = 0.016;
-  var lastNotes = [null, null, null, null, null, null];
-
-  function strum(dir) {
-    ensureAudio().then(function (ok) {
-      var notes = CHORDS[state.chord].notes;
-      var order = [0, 1, 2, 3, 4, 5];
-      if (dir === "up") order.reverse();
-      var gap = dir === "up" ? 0.012 : STRUM_GAP;
-      var now = ok ? Tone.now() + 0.01 : 0;
-      var k = 0;
-      // приглушаем струны, которые в новом аккорде не звучат
-      if (ok) notes.forEach(function (n, i) { if (n < 0 && lastNotes[i]) { audio.strings.triggerRelease(lastNotes[i], now); lastNotes[i] = null; } });
-      order.forEach(function (i) {
-        if (notes[i] < 0) return;
-        var delayS = k * gap;
-        if (ok) {
-          var at = now + delayS + Math.random() * 0.004;
-          var prev = lastNotes[i];
-          if (prev) audio.strings.triggerRelease(prev, at);   // струна глушится новым ударом
-          var note = Tone.Frequency(notes[i], "midi").toNote();
-          var vel = (dir === "up" ? 0.6 : 0.85) - k * 0.03 + Math.random() * 0.1;
-          audio.strings.triggerAttack(note, at, vel);
-          lastNotes[i] = note;
-        }
-        scene3d && scene3d.pluck(i, delayS);
-        k++;
-      });
-      scene3d && scene3d.kick();
-      hint.classList.add("is-hidden");
-      var btn = chordsEl.children[state.chord];
-      if (btn) { btn.classList.remove("is-hit"); void btn.offsetWidth; btn.classList.add("is-hit"); }
+      const star = makeStar(g, voice, x, y, a);
+      placed.push(star);
+      g.starIds.push(star.id);
     });
-  }
-
-  /* ================= Интерфейс ================= */
-  chordsEl.innerHTML = CHORDS.map(function (c, i) {
-    return '<button class="chord" type="button" data-i="' + i + '" aria-pressed="' + (i === 0) + '">' +
-      '<span class="chord__name">' + c.name + '</span><span class="chord__key">' + (i + 1) + '</span></button>';
-  }).join("");
-
-  function selectChord(i) {
-    state.chord = i;
-    Array.prototype.forEach.call(chordsEl.children, function (b, j) { b.setAttribute("aria-pressed", String(j === i)); });
-  }
-
-  chordsEl.addEventListener("click", function (e) {
-    var b = e.target.closest(".chord");
-    if (!b) return;
-    selectChord(Number(b.dataset.i));
-    ensureAudio();
-  });
-
-  plugBtn.addEventListener("click", function () {
-    state.plugged = !state.plugged;
-    plugBtn.setAttribute("aria-pressed", String(state.plugged));
-    plugState.textContent = state.plugged ? "Через усилитель" : "Без усилителя";
-    plugHint.textContent = state.plugged ? "Отключить" : "Подключить";
-    stageEl.classList.toggle("is-unplugged", !state.plugged);
-    scene3d && scene3d.setPlugged(state.plugged);
-    ensureAudio().then(function () { applyPlug(true); });
-  });
-
-  pedals.forEach(function (p) {
-    p.addEventListener("click", function () {
-      var name = p.dataset.fx;
-      state.fx[name] = !state.fx[name];
-      p.setAttribute("aria-pressed", String(state.fx[name]));
-      ensureAudio().then(function () { applyFx(name); });
-    });
-  });
-
-  document.addEventListener("keydown", function (e) {
-    if (e.repeat) return;
-    var n = parseInt(e.key, 10);
-    if (n >= 1 && n <= CHORDS.length) { selectChord(n - 1); strum("down"); return; }
-    if (e.code === "Space" || e.key === "ArrowDown") { e.preventDefault(); strum("down"); }
-    if (e.key === "ArrowUp") { e.preventDefault(); strum("up"); }
-  });
-
-  /* ================= 3D-гитара (Three.js) ================= */
-  var scene3d = null;
-  try { scene3d = buildScene(); } catch (err) {
-    hint.textContent = "3D не запустилось, но аккорды играют с клавиш 1–8";
-  }
-
-  function starShape(R, r, rot) {
-    var s = new THREE.Shape();
-    for (var i = 0; i < 10; i++) {
-      var a = rot + i * Math.PI / 5;
-      var rad = i % 2 ? r : R;
-      var x = Math.cos(a) * rad, y = Math.sin(a) * rad;
-      if (i === 0) s.moveTo(x, y); else s.lineTo(x, y);
-    }
-    s.closePath();
-    return s;
-  }
-
-  function extrudeStar(R, r, rot, depth, bevel) {
-    var g = new THREE.ExtrudeGeometry(starShape(R, r, rot), {
-      depth: depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 1
-    });
-    g.translate(0, 0, -depth / 2);
+    groups.push(g);
+    render();
     return g;
   }
 
-  function buildEnv(renderer) {
-    var env = new THREE.Scene();
-    var room = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshBasicMaterial({ color: 0x6b5560, side: THREE.BackSide }));
-    env.add(room);
-    var panels = [
-      [0xffffff, 6, 8, [0, 9, 0], [Math.PI / 2, 0, 0]],
-      [0xff6fb5, 4, 10, [-9, 2, 2], [0, Math.PI / 2, 0]],
-      [0xffffff, 3, 10, [9, 1, -2], [0, -Math.PI / 2, 0]],
-      [0xff8cc4, 10, 3, [0, -4, 9], [0, Math.PI, 0]]
-    ];
-    panels.forEach(function (p) {
-      var m = new THREE.Mesh(new THREE.PlaneGeometry(p[1], p[2]), new THREE.MeshBasicMaterial({ color: p[0], side: THREE.DoubleSide }));
-      m.position.set(p[3][0], p[3][1], p[3][2]);
-      m.rotation.set(p[4][0], p[4][1], p[4][2]);
-      env.add(m);
-    });
-    var pmrem = new THREE.PMREMGenerator(renderer);
-    var tex = pmrem.fromScene(env, 0.04).texture;
-    pmrem.dispose();
-    return tex;
+  function makeStar(g, voice, x, y, a) {
+    const id = ++starSeq;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `star star--${voice} is-new`;
+    el.dataset.id = id;
+    el.setAttribute('aria-label', `${VOICES[voice].name}, ${g.name}`);
+    el.innerHTML = '<span class="star__fx"></span><span class="star__ball"></span>' +
+      `<span class="star__name">${VOICES[voice].name}</span>`;
+    el.addEventListener('animationend', (e) => { if (e.animationName === 'star-in') el.classList.remove('is-new'); });
+    starsEl.appendChild(el);
+    const star = { id, group: g.id, voice, nx: x / a.W, ny: y / a.H, k: VOICES[voice].k * rand(0.92, 1.08), el, x, y, d: 0 };
+    stars.set(id, star);
+    return star;
   }
 
-  function buildScene() {
-    if (typeof THREE === "undefined") throw new Error("no three");
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputEncoding = THREE.sRGBEncoding;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
-
-    var scene = new THREE.Scene();
-    scene.environment = buildEnv(renderer);
-    var camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xff9cc9, 0.35));
-    var key = new THREE.DirectionalLight(0xffffff, 1.3);
-    key.position.set(-3, 5, 6);
-    scene.add(key);
-    var glow = new THREE.PointLight(0xff3d9a, 0, 12);
-    glow.position.set(0, 0, 3);
-    scene.add(glow);
-
-    // Материалы
-    var pink = new THREE.MeshPhysicalMaterial({ color: 0xff3d9a, metalness: 0.25, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, emissive: 0xff2d8e, emissiveIntensity: 0 });
-    var pinkLight = new THREE.MeshPhysicalMaterial({ color: 0xff86c0, metalness: 0.35, roughness: 0.3, clearcoat: 1 });
-    var chrome = new THREE.MeshStandardMaterial({ color: 0xd9ccd3, metalness: 1, roughness: 0.2 });
-    var glitter = new THREE.MeshStandardMaterial({ color: 0xd89ab9, metalness: 0.9, roughness: 0.45 });
-    var dark = new THREE.MeshStandardMaterial({ color: 0x2a1a24, metalness: 0.6, roughness: 0.4 });
-    var inlay = new THREE.MeshStandardMaterial({ color: 0xff2d8e, emissive: 0xff2d8e, emissiveIntensity: 0.25, metalness: 0.3, roughness: 0.3 });
-
-    var guitar = new THREE.Group();
-    var pivot = new THREE.Group();
-    pivot.add(guitar);
-    scene.add(pivot);
-
-    // Корпус-звезда в три слоя, как на референсе
-    var body = new THREE.Mesh(extrudeStar(2.1, 0.95, Math.PI / 2 + 0.25, 0.32, 0.08), pink);
-    guitar.add(body);
-    var layer = new THREE.Mesh(extrudeStar(1.6, 0.72, Math.PI / 2 + 0.25, 0.08, 0.04), pinkLight);
-    layer.position.z = 0.22;
-    guitar.add(layer);
-    var plate = new THREE.Mesh(extrudeStar(0.95, 0.43, Math.PI / 2 + 0.25, 0.05, 0.02), glitter);
-    plate.position.z = 0.3;
-    guitar.add(plate);
-
-    // Гриф и накладка
-    var neckLen = 4.6, neckX = 0.2 + neckLen / 2;
-    var neck = new THREE.Mesh(new THREE.BoxGeometry(neckLen, 0.46, 0.16), pink);
-    neck.position.set(neckX, 0, 0.22);
-    guitar.add(neck);
-    var board = new THREE.Mesh(new THREE.BoxGeometry(neckLen - 0.1, 0.42, 0.04), pinkLight);
-    board.position.set(neckX, 0, 0.32);
-    guitar.add(board);
-
-    var fretGeo = new THREE.BoxGeometry(0.025, 0.42, 0.03);
-    var nutX = 0.2 + neckLen - 0.08;
-    var scale = 6.2;
-    var inlayFrets = { 3: 1, 5: 1, 7: 1, 9: 1, 12: 1, 15: 1 };
-    var starGeo = extrudeStar(0.09, 0.04, Math.PI / 2, 0.01, 0.005);
-    var prevX = nutX;
-    for (var f = 1; f <= 18; f++) {
-      var fx = nutX - scale * (1 - Math.pow(2, -f / 12));
-      if (fx < 0.4) break;
-      var fret = new THREE.Mesh(fretGeo, chrome);
-      fret.position.set(fx, 0, 0.35);
-      guitar.add(fret);
-      if (inlayFrets[f]) {
-        var st = new THREE.Mesh(starGeo, inlay);
-        st.position.set((fx + prevX) / 2, 0, 0.345);
-        st.rotation.z = 0.3;
-        guitar.add(st);
-      }
-      prevX = fx;
-    }
-    var nut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.06), chrome);
-    nut.position.set(nutX, 0, 0.36);
-    guitar.add(nut);
-
-    // Голова-звезда с колками
-    var headX = 0.2 + neckLen + 0.45;
-    var head = new THREE.Mesh(extrudeStar(0.72, 0.32, Math.PI / 2 - 0.2, 0.14, 0.04), glitter);
-    head.position.set(headX, 0, 0.22);
-    guitar.add(head);
-    var tunerGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.12, 12);
-    for (var t = 0; t < 6; t++) {
-      var tu = new THREE.Mesh(tunerGeo, inlay);
-      tu.rotation.x = Math.PI / 2;
-      tu.position.set(headX - 0.25 + t * 0.1, -0.12 + (t % 2) * 0.24, 0.34);
-      guitar.add(tu);
-    }
-
-    // Бридж, звукосниматель, ручки
-    var bridgeX = -0.55;
-    var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.1), chrome);
-    bridge.position.set(bridgeX, 0, 0.36);
-    guitar.add(bridge);
-    var pickup = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.48, 0.06), dark);
-    pickup.position.set(-0.1, 0, 0.35);
-    guitar.add(pickup);
-    var knobGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.08, 20);
-    [[-0.5, -0.75], [-0.22, -0.95], [0.06, -1.15]].forEach(function (p) {
-      var k = new THREE.Mesh(knobGeo, chrome);
-      k.rotation.x = Math.PI / 2;
-      k.position.set(p[0], p[1], 0.36);
-      guitar.add(k);
+  /* Порядок обхода: по линиям от первой соединённой звезды */
+  function rebuildWalk(g) {
+    const adj = new Map();
+    g.edges.forEach(([a, b]) => {
+      if (!adj.has(a)) adj.set(a, []);
+      if (!adj.has(b)) adj.set(b, []);
+      adj.get(a).push(b);
+      adj.get(b).push(a);
     });
-
-    // Струны
-    var strings = [];
-    var stringMats = [];
-    var span = nutX + 0.35 - bridgeX;
-    for (var s = 0; s < 6; s++) {
-      var mat = new THREE.MeshStandardMaterial({ color: 0xf3eef1, metalness: 1, roughness: 0.25, emissive: 0xff2d8e, emissiveIntensity: 0 });
-      var radius = 0.011 - s * 0.0012;
-      var str = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, span, 6), mat);
-      str.rotation.z = Math.PI / 2;
-      var y = -0.16 + s * 0.064;
-      str.position.set(bridgeX + span / 2, y, 0.39);
-      str.userData = { baseY: y, amp: 0, start: 0, phase: s * 1.7 };
-      guitar.add(str);
-      strings.push(str);
-      stringMats.push(mat);
-    }
-
-    // Центрирование по габаритам
-    var box = new THREE.Box3().setFromObject(guitar);
-    var c = box.getCenter(new THREE.Vector3());
-    guitar.position.sub(c);
-
-    // Поза как в макете: гриф уходит вправо-вверх
-    var base = { x: -0.28, y: 0.32, z: 0.33 };
-    var user = { x: 0, y: 0 }, target = { x: 0, y: 0 };
-    var kickT = -10;
-    var plugged = false;
-    var glowLevel = 0;
-
-    function resize() {
-      var w = canvas.clientWidth, h = canvas.clientHeight;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      var portrait = w < h;
-      base.z = portrait ? 1.15 : 0.33;
-      var fitW = portrait ? 6.2 : 10.5;           // какую ширину сцены показать
-      var dist = fitW / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.aspect;
-      dist = Math.max(dist, portrait ? 13 : 12);
-      camera.position.set(0, portrait ? -1.3 : 0.15, dist);
-      camera.lookAt(0, portrait ? -1.3 : 0.15, 0);
-      camera.updateProjectionMatrix();
-    }
-    var ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-    resize();
-
-    // Указатель: тянуть = вращать, клик по гитаре = аккорд
-    var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-    var down = null;
-    function hit(ev) {
-      var r = canvas.getBoundingClientRect();
-      ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(ndc, camera);
-      return ray.intersectObject(guitar, true).length > 0;
-    }
-    canvas.addEventListener("pointerdown", function (ev) {
-      down = { x: ev.clientX, y: ev.clientY, tx: target.x, ty: target.y, moved: false, onGuitar: hit(ev) };
-      if (canvas.setPointerCapture) canvas.setPointerCapture(ev.pointerId);
-    });
-    canvas.addEventListener("pointermove", function (ev) {
-      if (!down) { canvas.classList.toggle("is-over", hit(ev)); return; }
-      var dx = ev.clientX - down.x, dy = ev.clientY - down.y;
-      if (Math.abs(dx) + Math.abs(dy) > 8) down.moved = true;
-      if (down.moved) {
-        target.y = Math.max(-1.2, Math.min(1.2, down.ty + dx * 0.006));
-        target.x = Math.max(-0.7, Math.min(0.7, down.tx + dy * 0.006));
-      }
-    });
-    function up() {
-      if (down && !down.moved && down.onGuitar) strum("down");
-      down = null;
-    }
-    canvas.addEventListener("pointerup", up);
-    canvas.addEventListener("pointercancel", function () { down = null; });
-
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var clock = new THREE.Clock();
-
-    function frame() {
-      var t = clock.getElapsedTime();
-      user.x += (target.x - user.x) * 0.08;
-      user.y += (target.y - user.y) * 0.08;
-      var idle = reduce ? 0 : Math.sin(t * 0.6) * 0.12;
-      var k = Math.max(0, 1 - (t - kickT) * 4);
-      pivot.rotation.set(base.x + user.x + k * 0.03, base.y + user.y + idle, base.z);
-      pivot.position.y = reduce ? 0 : Math.sin(t * 0.9) * 0.06;
-      var sc = 1 + k * 0.025;
-      pivot.scale.set(sc, sc, sc);
-
-      var energy = 0;
-      strings.forEach(function (str, i) {
-        var d = str.userData;
-        var age = t - d.start;
-        var amp = age < 0 ? 0 : d.amp * Math.exp(-age * (plugged ? 1.6 : 3.2));
-        str.position.y = d.baseY + (reduce ? 0 : Math.sin(t * 85 + d.phase) * amp * 0.018);
-        stringMats[i].emissiveIntensity = amp * (plugged ? 2.2 : 1);
-        energy += amp;
-      });
-      glowLevel += ((plugged ? 0.6 : 0) - glowLevel) * 0.05;
-      pink.emissiveIntensity = glowLevel * 0.12 + energy * 0.03;
-      inlay.emissiveIntensity = 0.25 + glowLevel + energy * 0.25;
-      glow.intensity = glowLevel * 2 + energy * 0.6;
-
-      renderer.render(scene, camera);
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-
-    return {
-      pluck: function (i, delayS) {
-        var d = strings[i].userData;
-        d.start = clock.getElapsedTime() + delayS;
-        d.amp = 1;
-      },
-      kick: function () { kickT = clock.getElapsedTime(); },
-      setPlugged: function (on) { plugged = on; }
+    const walk = [], seen = new Set();
+    const visit = (id) => {
+      if (seen.has(id)) return;
+      seen.add(id); walk.push(id);
+      (adj.get(id) || []).forEach(visit);
     };
+    g.edges.forEach(([a]) => visit(a));
+    const changed = walk.join() !== g.walk.join();
+    g.walk = walk;
+    if (changed && g.step >= walk.length) g.step = 0;
   }
+
+  function connect(aId, bId) {
+    const a = stars.get(aId), b = stars.get(bId);
+    if (!a || !b || aId === bId) return;
+    if (a.group !== b.group) { toast('Соединять можно звёзды одного созвездия'); return; }
+    const g = groups.find((x) => x.id === a.group);
+    if (hasEdge(g, aId, bId)) return;
+    const wasSilent = g.walk.length < 2;
+    g.edges.push([aId, bId]);
+    rebuildWalk(g);
+    if (wasSilent && g.walk.length >= 2) { g.step = 0; g.prev = null; }
+    if (g.walk.length === g.starIds.length && !g.announced) {
+      g.announced = true;
+      toast(`${g.name} собрано — все ${g.starIds.length} звёзд звучат`);
+    }
+    if (!playing && audio) setPlaying(true);
+    render();
+  }
+
+  function disconnect(gId, key) {
+    const g = groups.find((x) => x.id === gId);
+    if (!g) return;
+    g.edges = g.edges.filter(([a, b]) => edgeKey(a, b) !== key);
+    g.announced = false;
+    rebuildWalk(g);
+    render();
+  }
+
+  function clearSky() {
+    groups = [];
+    stars.forEach((s) => s.el.remove());
+    stars.clear();
+    nameSeq = 0;
+    spawnGroup('medium');
+    selectSize('medium');
+  }
+
+  /* ---------- Отрисовка ---------- */
+  function render() {
+    const W = window.innerWidth, H = window.innerHeight;
+    const base = starBase();
+    stars.forEach((s) => {
+      s.x = s.nx * W; s.y = s.ny * H; s.d = Math.round(base * s.k);
+      s.el.style.left = `${s.x}px`;
+      s.el.style.top = `${s.y}px`;
+      s.el.style.setProperty('--d', `${s.d}px`);
+      s.el.classList.toggle('is-linked', groups.some((g) => g.id === s.group && g.walk.includes(s.id)));
+    });
+
+    // Линии с градиентом от цвета к цвету
+    const css = getComputedStyle(document.documentElement);
+    const color = (v) => css.getPropertyValue(`--${v}`).trim();
+    let defs = '', lines = '';
+    groups.forEach((g) => g.edges.forEach(([aId, bId]) => {
+      const a = stars.get(aId), b = stars.get(bId);
+      const key = edgeKey(aId, bId);
+      defs += `<linearGradient id="grad-${key}" gradientUnits="userSpaceOnUse" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}">` +
+        `<stop offset="0" stop-color="${color(a.voice)}"/><stop offset="1" stop-color="${color(b.voice)}"/></linearGradient>`;
+      lines += `<line class="edge-hit" data-key="${key}" data-group="${g.id}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"><title>Нажми, чтобы разорвать связь</title></line>` +
+        `<line class="edge" data-key="${key}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="url(#grad-${key})"/>`;
+    }));
+    defsEl.innerHTML = defs;
+    edgesEl.innerHTML = lines;
+
+    renderLabels(W);
+    renderChips();
+    hintEl.classList.toggle('is-hidden', groups.some((g) => g.edges.length));
+  }
+
+  function renderLabels(W) {
+    labelsEl.innerHTML = '';
+    groups.forEach((g) => {
+      const list = g.starIds.map((id) => stars.get(id));
+      const cx = list.reduce((s, x) => s + x.x, 0) / list.length;
+      const top = Math.min(...list.map((s) => s.y - s.d / 2)) - 18;
+      const first = list[0];
+      const meta = g.walk.length >= 2
+        ? `· ${SIZES[g.size].name} · ${g.walk.length}/${g.starIds.length} ★`
+        : `· ${SIZES[g.size].name} · соедини звёзды`;
+      const el = document.createElement('div');
+      el.className = 'label' + (playing && !g.muted && g.walk.length >= 2 ? ' is-playing' : '');
+      el.innerHTML = `<span class="label__dot dot--${first.voice}"></span><span class="label__name">${g.name}</span>` +
+        `<span class="label__meta">${meta}</span><span class="label__eq"><i></i><i></i><i></i></span>`;
+      el.style.left = `${clamp(cx, 130, W - 130)}px`;
+      el.style.top = `${Math.max(top, 40)}px`;
+      labelsEl.appendChild(el);
+    });
+  }
+
+  function renderChips() {
+    chipsEl.innerHTML = '';
+    groups.forEach((g) => {
+      const waiting = g.walk.length < 2;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip' + (waiting ? ' is-waiting' : g.muted ? ' is-muted' : '');
+      chip.dataset.group = g.id;
+      chip.setAttribute('aria-pressed', String(!g.muted && !waiting));
+      chip.innerHTML = `${g.name}<span class="chip__state">${waiting ? 'ждёт связей' : g.muted ? 'тихо' : 'звучит'}</span>`;
+      chipsEl.appendChild(chip);
+    });
+  }
+
+  /* ---------- Управление ---------- */
+  function setPlaying(on) {
+    playing = on;
+    playBtn.setAttribute('aria-pressed', String(on));
+    playBtn.setAttribute('aria-label', on ? 'Пауза' : 'Играть');
+    if (audio) {
+      if (on) Tone.Transport.start('+0.05');
+      else Tone.Transport.pause();
+    }
+    renderLabels(window.innerWidth);
+  }
+
+  function setTempo(v) {
+    tempo = clamp(v, TEMPO_MIN, TEMPO_MAX);
+    tempoEl.textContent = tempo;
+    if (audio) Tone.Transport.bpm.rampTo(tempo, 0.2);
+  }
+
+  function selectSize(key) {
+    selectedSize = key;
+    sizeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === key)));
+  }
+
+  // Звук включается с первого касания (так требуют браузеры)
+  let firstGesture = true;
+  const gesture = (e) => {
+    unlockAudio().then(() => {
+      if (firstGesture && !e.target.closest('#play')) setPlaying(true);
+      firstGesture = false;
+    });
+  };
+  document.addEventListener('pointerdown', gesture, true);
+  document.addEventListener('keydown', gesture, true);
+  document.addEventListener('pointerup', () => { if (Tone.context.state !== 'running') Tone.start(); }, true);
+
+  playBtn.addEventListener('click', async () => {
+    await unlockAudio();
+    setPlaying(!playing);
+  });
+  $('tempo-down').addEventListener('click', () => setTempo(tempo - TEMPO_STEP));
+  $('tempo-up').addEventListener('click', () => setTempo(tempo + TEMPO_STEP));
+  $('new').addEventListener('click', () => spawnGroup(selectedSize));
+  $('clear').addEventListener('click', clearSky);
+  sizeBtns.forEach((b) => b.addEventListener('click', () => {
+    selectSize(b.dataset.size);
+    spawnGroup(b.dataset.size);
+  }));
+
+  chipsEl.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    const g = groups.find((x) => x.id === Number(chip.dataset.group));
+    if (!g) return;
+    if (g.walk.length < 2) { toast('Сначала соедини звёзды этого созвездия'); return; }
+    g.muted = !g.muted;
+    render();
+  });
+
+  edgesEl.addEventListener('click', (e) => {
+    const hit = e.target.closest('.edge-hit');
+    if (hit) disconnect(Number(hit.dataset.group), hit.dataset.key);
+  });
+
+  /* Протяжка линии от звезды к звезде */
+  const starAt = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    const s = el && el.closest('.star');
+    return s ? Number(s.dataset.id) : null;
+  };
+
+  starsEl.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.star');
+    if (!el) return;
+    e.preventDefault();
+    const id = Number(el.dataset.id);
+    drag = { from: id, x0: e.clientX, y0: e.clientY, moved: false, target: null };
+    el.classList.add('is-source');
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const s = stars.get(drag.from);
+    if (!s) return;
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    dragLine.setAttribute('x1', s.x); dragLine.setAttribute('y1', s.y);
+    dragLine.setAttribute('x2', e.clientX); dragLine.setAttribute('y2', e.clientY);
+    dragLine.classList.add('is-on');
+    const t = starAt(e.clientX, e.clientY);
+    const target = t && t !== drag.from ? t : null;
+    if (target !== drag.target) {
+      if (drag.target && stars.get(drag.target)) stars.get(drag.target).el.classList.remove('is-target');
+      if (target) stars.get(target).el.classList.add('is-target');
+      drag.target = target;
+    }
+  });
+
+  function endDrag(e, cancelled) {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    dragLine.classList.remove('is-on');
+    const s = stars.get(d.from);
+    if (s) s.el.classList.remove('is-source');
+    if (d.target && stars.get(d.target)) stars.get(d.target).el.classList.remove('is-target');
+    if (cancelled || !s) return;
+    if (!d.moved) {
+      // Касание — послушать звезду
+      unlockAudio().then(() => { playStar(s, Tone.now() + 0.02); flash(s, null); });
+      return;
+    }
+    const t = starAt(e.clientX, e.clientY);
+    if (t && t !== d.from) connect(d.from, t);
+  }
+  window.addEventListener('pointerup', (e) => endDrag(e, false));
+  window.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+  let resizeRaf = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(render);
+  });
+
+  /* ---------- Старт: несоединённое созвездие среднего размера ---------- */
+  setTempo(tempo);
+  selectSize('medium');
+  spawnGroup('medium');
 })();

@@ -1,147 +1,262 @@
-/* Раскладка и компоненты по макету 1920×1080. Анимации в animation.css, медиазапросы в adaptive.css. */
+/* Раскладка и компоненты по макету «Созвездия — Макет v1» (1920×1080).
+   Анимации в animation.css, медиазапросы в adaptive.css. */
 
 /* ---------- Токены ---------- */
 :root {
   color-scheme: light;
   --bg: #FFFFFF;
-  --text: #1A1016;
-  --muted: #8A7A84;
-  --pedal: #646464;          /* серый из макета */
-  --pedal-top: #7A7A7A;
-  --pink: #FF4FA3;
-  --pink-soft: #FFD3E8;
-  --pink-deep: #D6287E;
-  --chrome: #E9E4E8;
+  --text: #15191C;
+  --muted: #8C9497;
+  --line: #FFD9EA;          /* розоватая обводка плашек */
+  --tiffany: #0ABAB5;
+  --tiffany-deep: #078F8B;
+  --tiffany-soft: #E3F6F5;
+  --tiffany-ghost: #F1FAF9;
+  --grey-soft: #F2F4F4;
+
+  /* Цвет каждого звука */
+  --bass: #7B5CFF;
+  --bell: #17CFC3;
+  --ambient: #FF3D9A;
+  --pad: #FF9A3D;
+  --arp: #FFC21A;
+  --choir: #2FCF77;
+  --pluck: #FF4F5E;
+  --noise: #3D7BFF;
+
   --font-display: "Unbounded", system-ui, sans-serif;
-  --font-text: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-text: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --star: 84px;             /* базовый диаметр, JS пересчитывает под экран */
 }
 
-*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+*, *::before, *::after { box-sizing: border-box; }
 
 html, body { height: 100%; }
 
 body {
-  background: var(--bg);
-  color: var(--text);
   font-family: var(--font-text);
-  font-size: 16px;
-  line-height: 1.4; /* reset.css ставит 1 */
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+  background:
+    radial-gradient(60vw 50vh at 0% 0%, #FFF0F6 0%, transparent 70%),
+    radial-gradient(50vw 50vh at 100% 0%, #E9FBF8 0%, transparent 70%),
+    radial-gradient(55vw 55vh at 100% 100%, #F1EDFF 0%, transparent 70%),
+    var(--bg);
   overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
-button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
-button:focus-visible { outline: 3px solid var(--pink); outline-offset: 4px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--tiffany); outline-offset: 3px; }
 
-/* ---------- Сцена ---------- */
-.stage {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  background: radial-gradient(60% 55% at 50% 48%, #FFF1F8 0%, var(--bg) 70%);
-}
-.stage__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-.stage__canvas.is-over { cursor: pointer; }
+/* ---------- Небо ---------- */
+.sky { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sky__lines, .sky__labels, .sky__stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky__labels, .sky__stars { pointer-events: none; }
 
-/* ---------- Кнопка в углу: штекер ---------- */
-.plug {
+.edge { pointer-events: none; stroke-width: 3; stroke-linecap: round; fill: none; opacity: .85; }
+.edge-hit { stroke: transparent; stroke-width: 22; cursor: pointer; pointer-events: stroke; }
+.edge-hit:hover + .edge { stroke-dasharray: 6 6; opacity: .5; }
+.edge.is-lit { stroke-width: 5; opacity: 1; }
+.drag-line { pointer-events: none; stroke: var(--tiffany); stroke-width: 2.5; stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; }
+.drag-line.is-on { opacity: 1; }
+
+/* Декоративные искорки */
+.sparkle { position: absolute; width: 14px; height: 14px; pointer-events: none; opacity: .55;
+  background: #FFB3D4;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+.sparkle--1 { left: 16%; top: 12%; }
+.sparkle--2 { left: 45%; top: 16%; width: 9px; height: 9px; }
+.sparkle--3 { left: 65%; top: 11%; width: 10px; height: 10px; }
+.sparkle--4 { left: 86%; top: 13%; width: 18px; height: 18px; }
+.sparkle--5 { left: 13%; top: 52%; width: 10px; height: 10px; }
+.sparkle--6 { left: 50%; top: 44%; width: 8px; height: 8px; }
+.sparkle--7 { left: 68%; top: 72%; width: 11px; height: 11px; }
+.sparkle--8 { left: 81%; top: 80%; width: 15px; height: 15px; }
+.sparkle--9 { left: 92%; top: 89%; width: 10px; height: 10px; }
+.sparkle--10 { left: 94%; top: 39%; width: 10px; height: 10px; }
+
+/* ---------- Звезда: минималистичный круг + эффект своей роли ---------- */
+.star {
+  --c: var(--tiffany);
+  --d: var(--star);
   position: absolute;
-  top: max(24px, env(safe-area-inset-top, 0px));
-  left: max(2.6vw, 16px, env(safe-area-inset-left, 0px));
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 18px 10px 12px;
-  min-height: 56px;
-  border-radius: 999px;
-  background: var(--pedal);
-  color: #fff;
+  left: 0; top: 0;
+  width: var(--d); height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.star--bass    { --c: var(--bass); }
+.star--bell    { --c: var(--bell); }
+.star--ambient { --c: var(--ambient); }
+.star--pad     { --c: var(--pad); }
+.star--arp     { --c: var(--arp); }
+.star--choir   { --c: var(--choir); }
+.star--pluck   { --c: var(--pluck); }
+.star--noise   { --c: var(--noise); }
+
+/* Ядро: плоский цвет, лёгкий блик */
+.star__ball {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 62%);
   z-index: 2;
 }
-.plug__icon { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.plug__text { display: grid; text-align: left; }
-.plug__state { font-family: var(--font-display); font-weight: 600; font-size: 14px; }
-.plug__hint { font-size: 13px; opacity: .75; }
-.plug__led { width: 10px; height: 10px; border-radius: 50%; background: #3B3B3B; box-shadow: inset 0 0 0 1px #2a2a2a; }
-.plug[aria-pressed="true"] { background: var(--text); }
-.plug[aria-pressed="true"] .plug__led { background: var(--pink); box-shadow: 0 0 10px var(--pink); }
+/* Мягкое свечение — сильнее, когда звезда в созвездии */
+.star::before {
+  content: ""; position: absolute; inset: -45%; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 22%, transparent) 0%, transparent 62%);
+  opacity: .35;
+}
+.star.is-linked::before { opacity: 1; }
 
-/* ---------- Подсказка ---------- */
+/* Слой эффекта роли */
+.star__fx { position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none; }
+.star__fx::before, .star__fx::after { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: 0; }
+
+/* Бас: толстые медленные волны */
+.star--bass .star__fx::before, .star--bass .star__fx::after { border: 3px solid var(--c); }
+/* Колокол: тонкое быстрое кольцо */
+.star--bell .star__fx::before { border: 1.5px solid var(--c); }
+.star--bell .star__fx::after { border: 1px solid var(--c); }
+/* Эмбиент: дышащее размытое облако */
+.star--ambient .star__fx::before { inset: -30%; background: var(--c); filter: blur(18px); }
+/* Пэд: широкое ровное свечение */
+.star--pad .star__fx::before { inset: -55%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent) 0%, transparent 68%); }
+/* Арпеджио: орбита с точкой */
+.star--arp .star__fx { inset: -22%; border: 1px dashed color-mix(in srgb, var(--c) 60%, transparent); }
+.star--arp .star__fx::before { inset: auto; width: 8px; height: 8px; left: calc(50% - 4px); top: -4px; background: var(--c); opacity: 1; }
+/* Хор: несколько гармоник-колец */
+.star--choir .star__fx::before { inset: -14%; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.star--choir .star__fx::after { inset: -30%; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+/* Щипок: короткое кольцо, звезда дрожит */
+.star--pluck .star__fx::before { border: 2px solid var(--c); }
+/* Шум: зернистое пунктирное кольцо */
+.star--noise .star__fx { inset: -16%; border: 2px dotted color-mix(in srgb, var(--c) 70%, transparent); }
+.star--noise .star__fx::before { inset: -10%; border: 1px dotted color-mix(in srgb, var(--c) 45%, transparent); }
+
+.star__name {
+  position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+  padding: 2px 9px; border-radius: 99px; background: rgba(255,255,255,.92);
+  font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text); z-index: 3;
+}
+.star:not(.is-linked) .star__name { color: var(--muted); }
+
+.star.is-source { cursor: grabbing; }
+.star.is-source .star__ball, .star.is-target .star__ball { box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--tiffany); }
+
+/* ---------- Подпись созвездия ---------- */
+.label {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 99px;
+  background: #fff; border: 1px solid var(--line);
+  font-size: 12px; white-space: nowrap;
+}
+.label__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tiffany); }
+.label__name { font-weight: 600; }
+.label__meta { color: var(--muted); }
+.label__eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.label__eq i { width: 2.5px; height: 100%; border-radius: 2px; background: var(--tiffany); transform-origin: bottom; transform: scaleY(.35); }
+.label:not(.is-playing) .label__eq { display: none; }
+
+/* ---------- Подсказка и тост ---------- */
 .hint {
-  position: absolute;
-  top: max(36px, env(safe-area-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 14px;
-  color: var(--muted);
-  white-space: nowrap;
-  pointer-events: none;
+  position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%);
+  color: var(--muted); font-size: 13px; text-align: center; pointer-events: none;
 }
 .hint.is-hidden { opacity: 0; }
-
-/* ---------- Педали (серые прямоугольники макета) ---------- */
-.pedal {
-  position: absolute;
-  width: 83px;
-  border-radius: 42px;
-  background: linear-gradient(180deg, var(--pedal-top), var(--pedal));
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 0 14px;
-  z-index: 2;
+.toast {
+  position: absolute; left: 50%; top: 28px; transform: translate(-50%, -8px);
+  padding: 8px 16px; border-radius: 99px; background: var(--text); color: #fff;
+  font-size: 13px; pointer-events: none; opacity: 0;
 }
-.pedal--drive { left: 6.5vw; top: 42.9vh; height: 291px; }
-.rack { position: absolute; right: 2.6vw; top: 29.4vh; display: flex; flex-direction: column; gap: 39px; z-index: 2; }
-.rack .pedal { position: relative; }
-.pedal--chorus { height: 109px; }
-.pedal--delay { height: 212px; }
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
-.pedal__led { width: 10px; height: 10px; border-radius: 50%; background: #3E3E3E; flex: none; }
-.pedal__knob { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(from 210deg, #4a4a4a, #9a9a9a, #4a4a4a); box-shadow: inset 0 0 0 3px #555; position: relative; flex: none; }
-.pedal__knob::after { content: ""; position: absolute; left: 50%; top: 5px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: #fff; }
-.pedal__name { font-family: var(--font-display); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .02em; }
-.pedal--chorus .pedal__name { writing-mode: horizontal-tb; transform: none; font-size: 11px; }
-.pedal__switch { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f4f4, #9b9b9b 70%); box-shadow: 0 3px 0 #3c3c3c; flex: none; }
-.pedal--chorus .pedal__switch { width: 30px; height: 30px; }
-
-.pedal[aria-pressed="true"] { background: linear-gradient(180deg, #FF7DBD, var(--pink-deep)); }
-.pedal[aria-pressed="true"] .pedal__led { background: #fff; box-shadow: 0 0 8px #fff, 0 0 16px var(--pink); }
-.pedal[aria-pressed="true"] .pedal__switch { box-shadow: 0 1px 0 #7a1747; transform: translateY(2px); }
-.stage.is-unplugged .pedal[aria-pressed="true"] { background: linear-gradient(180deg, #E6A9C7, #B87A98); }
-.stage.is-unplugged .pedal[aria-pressed="true"] .pedal__led { background: #f2c7dc; box-shadow: none; }
-
-/* ---------- Нижняя полоса: аккорды ---------- */
-.chords {
-  position: absolute;
-  left: 50%;
-  bottom: max(3.7vh, 16px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  width: min(57.3vw, 1101px);
-  height: 121px;
-  border-radius: 40px;
-  background: var(--pedal);
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
-  padding: 14px;
-  z-index: 2;
+/* ---------- Легенда ---------- */
+.legend {
+  position: fixed; top: 40px; right: 40px;
+  display: flex; gap: 16px; padding: 10px 18px;
+  background: #fff; border: 1px solid var(--line); border-radius: 99px;
+  font-size: 12px; font-weight: 500;
 }
-.chord {
-  border-radius: 28px;
-  background: rgba(255,255,255,.08);
-  color: #fff;
-  display: grid;
-  place-content: center;
-  gap: 2px;
-  text-align: center;
-}
-.chord:hover { background: rgba(255,255,255,.16); }
-.chord__name { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1.1; }
-.chord__key { font-size: 13px; opacity: .6; }
-.chord[aria-pressed="true"] { background: var(--pink); box-shadow: 0 0 24px rgba(255,79,163,.55); }
-.chord[aria-pressed="true"] .chord__key { opacity: .9; }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot--bass { background: var(--bass); }
+.dot--bell { background: var(--bell); }
+.dot--ambient { background: var(--ambient); }
+.dot--pad { background: var(--pad); }
+.dot--arp { background: var(--arp); }
+.dot--choir { background: var(--choir); }
+.dot--pluck { background: var(--pluck); }
+.dot--noise { background: var(--noise); }
 
-/* ---------- Подпись к сэмплам (условие лицензии CC BY) ---------- */
-.credit { position: absolute; top: max(40px, env(safe-area-inset-top, 0px)); right: max(2.6vw, 16px); font-size: 13px; color: var(--muted); z-index: 2; }
+/* ---------- Размер (слева) ---------- */
+.sizes {
+  position: fixed; left: 44px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.sizes__title { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.size {
+  width: 76px; height: 102px; border-radius: 30px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: var(--tiffany-ghost);
+}
+.size:hover { background: var(--tiffany-soft); }
+.size__icon { width: 30px; height: 30px; fill: var(--tiffany); }
+.size__link { fill: none; stroke: var(--tiffany); stroke-width: 1.4; }
+.size__name { font-size: 12px; font-weight: 600; }
+.size__count { font-size: 10px; color: var(--muted); }
+.size[aria-pressed="true"] { background: var(--tiffany); color: #fff; }
+.size[aria-pressed="true"] .size__icon { fill: #fff; }
+.size[aria-pressed="true"] .size__link { stroke: #fff; }
+.size[aria-pressed="true"] .size__count { color: rgba(255,255,255,.85); }
+
+/* ---------- Нижняя панель ---------- */
+.bar {
+  position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px 10px 10px; max-width: calc(100vw - 32px);
+  background: #fff; border: 1.5px solid var(--line); border-radius: 99px;
+}
+.bar__divider { width: 1px; height: 26px; background: #EDEFF0; flex: none; }
+
+.play {
+  width: 46px; height: 46px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: var(--tiffany); color: #fff;
+}
+.play:hover { background: var(--tiffany-deep); }
+.play__icon { width: 20px; height: 20px; fill: currentColor; grid-area: 1 / 1; }
+.play[aria-pressed="true"] .play__icon--play,
+.play[aria-pressed="false"] .play__icon--pause { opacity: 0; }
+
+.tempo { display: flex; align-items: center; gap: 6px; }
+.tempo__label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+.tempo__value { font-family: var(--font-display); font-weight: 600; font-size: 17px; min-width: 38px; text-align: center; }
+.round {
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+  background: var(--tiffany-ghost); color: var(--tiffany); font-weight: 600; font-size: 16px; line-height: 1;
+}
+.round:hover { background: var(--tiffany-soft); }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.chips:empty { display: none; }
+.chip {
+  display: inline-flex; align-items: baseline; gap: 6px; flex: none;
+  padding: 7px 14px; border-radius: 99px; background: var(--tiffany-soft);
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.chip__state { font-size: 10px; font-weight: 500; color: var(--tiffany-deep); }
+.chip.is-muted { background: var(--grey-soft); color: var(--muted); }
+.chip.is-muted .chip__state { color: var(--muted); }
+.chip.is-waiting { background: var(--tiffany-ghost); }
+.chip.is-waiting .chip__state { color: var(--muted); }
+
+.pill { padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; }
+.pill--new { background: var(--tiffany-ghost); color: var(--tiffany); }
+.pill--new:hover { background: var(--tiffany-soft); }
+.pill--clear { background: var(--grey-soft); color: #5E6669; }
+.pill--clear:hover { background: #E8ECEC; }
