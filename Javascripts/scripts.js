@@ -18,9 +18,9 @@
   };
   const VOICE_KEYS = Object.keys(VOICES);
   const SIZES = {
-    small:  { n: 3, name: 'малое',   spread: 1.45 },
-    medium: { n: 5, name: 'среднее', spread: 2.05 },
-    large:  { n: 7, name: 'большое', spread: 2.6 }
+    small:  { n: 3, name: 'малое',   spread: 2.1 },
+    medium: { n: 5, name: 'среднее', spread: 3.0 },
+    large:  { n: 7, name: 'большое', spread: 3.6 }
   };
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const MAX_STARS = 12;
@@ -107,7 +107,7 @@
     const l = legendEl.getBoundingClientRect();
     const mobile = W <= 760;
     let left = 40, top = 70, right = W - 40, bottom = b.top - 56;
-    if (mobile) { left = 28; right = W - 28; top = s.bottom + 74; }
+    if (mobile) { left = 50; right = W - 50; top = s.bottom + 74; }
     else left = s.right + 110;
     if (l.height > 0) top = Math.max(top, l.bottom + 64);
     return { left, top, right, bottom, W, H };
@@ -259,8 +259,8 @@
     const R = base * size.spread;
     // Растягиваем созвездие по форме свободной области (на телефоне — вертикально)
     const portrait = (a.bottom - a.top) > (a.right - a.left);
-    const sx = Math.min(portrait ? 0.85 : 1.15, (a.right - a.left) / 2.3 / R);
-    const sy = Math.min(portrait ? 1.35 : 0.85, (a.bottom - a.top) / 2.3 / R);
+    const sx = Math.min(portrait ? 0.85 : 1.15, (a.right - a.left) / 2.15 / R);
+    const sy = Math.min(portrait ? 1.35 : 0.85, (a.bottom - a.top) / 2.15 / R);
     const existing = [...stars.values()];
 
     // Центр — самое свободное место
@@ -284,12 +284,12 @@
       const others = placed.concat(existing);
       for (let tries = 0; tries < 60; tries++) {
         const ang = off + (i / size.n) * Math.PI * 2 + rand(-0.35, 0.35);
-        const r = size.n === 7 && i === 0 ? rand(0, R * 0.2) : R * rand(0.62, 1.05);
+        const r = size.n === 7 && i === 0 ? rand(0, R * 0.2) : R * rand(0.75, 1.05);
         const tx = clamp(best.cx + Math.cos(ang) * r * sx, a.left, a.right);
         const ty = clamp(best.cy + Math.sin(ang) * r * sy, a.top, a.bottom);
         const gap = others.length ? Math.min(...others.map((p) => Math.hypot(p.x - tx, p.y - ty))) : Infinity;
         if (gap > room) { room = gap; x = tx; y = ty; }
-        if (gap > base * 1.7) break;
+        if (gap > base * 2.6) break;
       }
       const star = makeStar(g, voice, x, y, a);
       placed.push(star);
@@ -326,14 +326,14 @@
     const list = g.starIds.map((id) => stars.get(id));
     const cx = list.reduce((s, x) => s + x.x, 0) / list.length;
     const cy = list.reduce((s, x) => s + x.y, 0) / list.length;
-    const reach = base * (2.4 + list.length * 0.18);
+    const reach = base * (3.4 + list.length * 0.25);
     let best = null, room = -1;
     for (let i = 0; i < 80; i++) {
       const ang = rand(0, Math.PI * 2), r = rand(0.4, 1) * reach;
       const x = clamp(cx + Math.cos(ang) * r * 1.2, a.left, a.right);
       const y = clamp(cy + Math.sin(ang) * r * 0.85, a.top, a.bottom);
       const gap = Math.min(...list.map((p) => Math.hypot(p.x - x, p.y - y)));
-      const score = Math.min(gap, base * 2.2) - Math.hypot(x - cx, y - cy) * 0.05;
+      const score = Math.min(gap, base * 3) - Math.hypot(x - cx, y - cy) * 0.04;
       if (score > room) { room = score; best = { x, y }; }
     }
     const voice = VOICE_KEYS[Math.floor(Math.random() * VOICE_KEYS.length)];
