@@ -44,7 +44,8 @@
   const sizesEl = document.querySelector('.side');
   const barEl = document.querySelector('.bar');
   const legendEl = document.querySelector('.legend');
-  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const worldEl = $('world');
+  const zoomEl = $('zoom-reset');
 
   /* ---------- Состояние ---------- */
   const stars = new Map();   // id → { id, group, voice, nx, ny, k, el, x, y, d }
@@ -54,6 +55,7 @@
   let tempo = 92;
   let drag = null;
   let audio = null;
+  const view = { k: 1, x: 0, y: 0 };   // масштаб и сдвиг неба
 
   /* ---------- Утилиты ---------- */
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -65,6 +67,29 @@
   };
   const edgeKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
   const hasEdge = (g, a, b) => g.edges.some(([x, y]) => edgeKey(x, y) === edgeKey(a, b));
+
+  /* ---------- Масштаб и панорама ---------- */
+  const ZOOM_MIN = 0.4, ZOOM_MAX = 2.5;
+  const toWorld = (cx, cy) => ({ x: (cx - view.x) / view.k, y: (cy - view.y) / view.k });
+  function applyView() {
+    worldEl.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
+    zoomEl.textContent = `${Math.round(view.k * 100)}%`;
+  }
+  function zoomAt(cx, cy, factor) {
+    const k = clamp(view.k * factor, ZOOM_MIN, ZOOM_MAX);
+    const f = k / view.k;
+    view.x = cx - (cx - view.x) * f;
+    view.y = cy - (cy - view.y) * f;
+    view.k = k;
+    applyView();
+  }
+  function resetView() { view.k = 1; view.x = 0; view.y = 0; applyView(); }
+  /* Видимая сейчас часть неба в координатах мира — чтобы новая звезда появилась на экране */
+  function visibleArea() {
+    const a = safeArea();
+    const tl = toWorld(a.left, a.top), br = toWorld(a.right, a.bottom);
+    return { ...a, left: tl.x, top: tl.y, right: br.x, bottom: br.y };
+  }
 
   let toastTimer = 0;
   function toast(text) {
@@ -296,7 +321,7 @@
     const g = groups[0];
     if (!g) return;
     if (g.starIds.length >= MAX_STARS) { toast(`В созвездии уже ${MAX_STARS} звёзд — это максимум`); return; }
-    const a = safeArea();
+    const a = visibleArea();
     const base = starBase();
     const list = g.starIds.map((id) => stars.get(id));
     const cx = list.reduce((s, x) => s + x.x, 0) / list.length;
@@ -371,6 +396,7 @@
     stars.forEach((s) => s.el.remove());
     stars.clear();
     nameSeq = 0;
+    resetView();
     spawnGroup('medium');
   }
 
@@ -414,9 +440,6 @@
       const list = g.starIds.map((id) => stars.get(id));
       const cx = list.reduce((s, x) => s + x.x, 0) / list.length;
       const top = Math.min(...list.map((s) => s.y - s.d / 2)) - 18;
-      const meta = g.walk.length >= 2
-        ? `· ${g.walk.length} из ${g.starIds.length} ★`
-        : '· соедини звёзды';
       const el = document.createElement('div');
       el.className = 'label' + (playing && !g.muted && g.walk.length >= 2 ? ' is-playing' : '');
       // Слово «Созвездие» окрашено градиентом из цветов его звёзд
@@ -424,7 +447,7 @@
       const cols = [...new Set(ids.map((id) => stars.get(id).voice))].slice(0, 4).map((v) => `var(--${v})`);
       const paint = cols.length > 1 ? `linear-gradient(90deg, ${cols.join(', ')})` : cols[0];
       el.innerHTML = `<span class="label__name">Созвездие</span>` +
-        `<span class="label__meta">${meta}</span><span class="label__eq"><i></i><i></i><i></i></span>`;
+        '<span class="label__eq" aria-hidden="true"><i></i><i></i><i></i></span>';
       el.style.left = `${clamp(cx, 130, W - 130)}px`;
       el.style.top = `${Math.max(top, 40)}px`;
       el.querySelector('.label__name').style.backgroundImage = paint.startsWith('var') ? `linear-gradient(${paint}, ${paint})` : paint;
@@ -500,7 +523,8 @@
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) drag.moved = true;
     if (!drag.moved) return;
     dragLine.setAttribute('x1', s.x); dragLine.setAttribute('y1', s.y);
-    dragLine.setAttribute('x2', e.clientX); dragLine.setAttribute('y2', e.clientY);
+    const w = toWorld(e.clientX, e.clientY);
+    dragLine.setAttribute('x2', w.x); dragLine.setAttribute('y2', w.y);
     dragLine.classList.add('is-on');
     const t = starAt(e.clientX, e.clientY);
     const target = t && t !== drag.from ? t : null;
@@ -531,6 +555,49 @@
   window.addEventListener('pointerup', (e) => endDrag(e, false));
   window.addEventListener('pointercancel', (e) => endDrag(e, true));
 
+  // Колёсико / щипок трекпада — масштаб вокруг курсора
+  sky.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // Перетаскивание пустого неба — панорама, два пальца — масштаб
+  const pans = new Map();
+  sky.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.star, .edge-hit')) return;
+    pans.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { sky.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
+    sky.classList.add('is-panning');
+  });
+  sky.addEventListener('pointermove', (e) => {
+    const p = pans.get(e.pointerId);
+    if (!p) return;
+    if (pans.size === 1) {
+      view.x += e.clientX - p.x;
+      view.y += e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      applyView();
+      return;
+    }
+    const [a, b] = [...pans.values()];
+    const d0 = Math.hypot(a.x - b.x, a.y - b.y), m0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    p.x = e.clientX; p.y = e.clientY;
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y), m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    view.x += m1.x - m0.x; view.y += m1.y - m0.y;
+    if (d0 > 0) zoomAt(m1.x, m1.y, d1 / d0); else applyView();
+  });
+  const endPan = (e) => {
+    pans.delete(e.pointerId);
+    if (!pans.size) sky.classList.remove('is-panning');
+  };
+  sky.addEventListener('pointerup', endPan);
+  sky.addEventListener('pointercancel', endPan);
+
+  const zoomCenter = (f) => zoomAt(window.innerWidth / 2, window.innerHeight / 2, f);
+  $('zoom-in').addEventListener('click', () => zoomCenter(1.25));
+  $('zoom-out').addEventListener('click', () => zoomCenter(0.8));
+  zoomEl.addEventListener('click', resetView);
+
   let resizeRaf = 0;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(resizeRaf);
@@ -539,5 +606,6 @@
 
   /* ---------- Старт: несоединённое созвездие среднего размера ---------- */
   setTempo(tempo);
+  applyView();
   spawnGroup('medium');
 })();

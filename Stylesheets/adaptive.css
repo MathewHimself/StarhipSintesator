@@ -16,7 +16,8 @@
   .add { width: auto; height: 44px; padding: 0 18px; flex-direction: row; gap: 8px; border-radius: 99px; }
   .add__icon { width: 22px; height: 22px; }
 
-  .bar { bottom: 22px; gap: 10px; padding: 8px 12px 8px 8px; }
+  .bar { bottom: 22px; gap: 8px 10px; padding: 8px 12px; flex-wrap: wrap; justify-content: center; border-radius: 28px; }
+  .tempo__label { display: none; }
   .bar__divider { display: none; }
   .play { width: 42px; height: 42px; }
   .hint { bottom: auto; top: 76px; font-size: 12px; width: calc(100vw - 32px); }

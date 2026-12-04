@@ -22,6 +22,7 @@
     <span class="sparkle sparkle--9" aria-hidden="true"></span>
     <span class="sparkle sparkle--10" aria-hidden="true"></span>
 
+    <div class="sky__world" id="world">
     <svg class="sky__lines" id="lines" aria-hidden="true">
       <defs id="line-defs"></defs>
       <g id="edges"></g>
@@ -29,8 +30,9 @@
     </svg>
     <div class="sky__labels" id="labels"></div>
     <div class="sky__stars" id="stars"></div>
+    </div>
 
-    <p class="hint" id="hint">Тяни от звезды к звезде, чтобы собрать созвездие</p>
+    <p class="hint" id="hint">Тяни от звезды к звезде, чтобы собрать созвездие. Небо можно двигать, колёсико или щипок меняют масштаб</p>
     <p class="toast" id="toast" role="status" aria-live="polite"></p>
     <p class="credit">Хор: сэмплы FluidR3 GM, CC BY 3.0</p>
   </main>
@@ -71,6 +73,15 @@
       <button class="round" id="tempo-down" type="button" aria-label="Медленнее">−</button>
       <output class="tempo__value" id="tempo">92</output>
       <button class="round" id="tempo-up" type="button" aria-label="Быстрее">+</button>
+    </div>
+
+    <span class="bar__divider" aria-hidden="true"></span>
+
+    <div class="tempo" role="group" aria-label="Масштаб">
+      <span class="tempo__label">Масштаб</span>
+      <button class="round" id="zoom-out" type="button" aria-label="Отдалить">−</button>
+      <button class="zoom__value" id="zoom-reset" type="button" aria-label="Сбросить масштаб и положение">100%</button>
+      <button class="round" id="zoom-in" type="button" aria-label="Приблизить">+</button>
     </div>
 
     <span class="bar__divider" aria-hidden="true"></span>
